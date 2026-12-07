@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111923"><title>VIVANT LOG</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:760px;padding:24px 16px 60px;background:#111923;color:#e9eff6;font:16px system-ui,sans-serif}header{margin:12px 0 24px}small,.muted{color:#a0b1c3}h1{letter-spacing:.15em;margin:8px 0}h2{font-size:17px;margin:0}section{background:#1a2633;border:1px solid #344456;border-radius:14px;padding:16px;margin:16px 0}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.spread{justify-content:space-between}.task{border-top:1px solid #344456;padding:14px 0}.task:first-of-type{margin-top:12px}.desc{flex:1;min-width:125px}.desc small{display:block;margin-top:4px}button,input,select{font:inherit;border:1px solid #52647a;border-radius:8px;padding:10px;background:#243448;color:inherit}button{cursor:pointer;min-height:44px}button.active{background:#a6d8c3;color:#10251f;border-color:#a6d8c3}button.alt{background:#e2bc83;color:#352810}input[type=number]{width:100px}input[type=date]{max-width:165px}.fields{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.fields label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#b9c8d7}.bar{height:7px;background:#344456;border-radius:8px;overflow:hidden;margin-top:10px}.fill{height:100%;background:#a6d8c3}summary{cursor:pointer;padding:8px 0}textarea{width:100%;background:#243448;color:inherit;padding:10px;border-radius:8px}a{color:#a6d8c3}button:focus-visible,input:focus-visible{outline:2px solid #a6d8c3}#notice{min-height:24px}.wide{width:100%}
+</style></head><body><header><small>PERSONAL PERFORMANCE SYSTEM</small><h1>VIVANT LOG</h1><div class="row spread"><input aria-label="記録日" type="date" id="date"><span id="weekday"></span></div></header><div id="app"></div><details><summary>記録設定・データ管理</summary><section id="settings"></section><section><div class="row"><button id="export">JSON出力</button><button id="csv">CSV出力</button><button id="restore">バックアップ復元</button><input id="file" type="file" accept=".json,application/json" hidden></div><p class="muted">データはこのブラウザ内にのみ保存されます。端末間同期・AI連携は未実装です。</p></section></details><p id="notice" role="status"></p>
+<script>
+'use strict';
+const key='vivant-log-v1';
+const fields={words:'語',listen:'問',shadow:'分',speak:'分',weight:'kg',reps:'回',sets:'セット',seconds:'秒',minutes:'分'};
+const english=[['words','パス単準1級',{words:100}],['listen','リスニング＋復習',{listen:11}],['shadow','シャドーイング',{shadow:10}],['speak','英会話',{speak:15}]];
+const strength=(id,name,reps,sets)=>[id,name,{weight:null,reps,sets}];
+const chest=strength('chest','チェストプレス',10,3),lat=strength('lat','ラットプルダウン',10,3),leg=strength('leg','レッグプレス',12,3),plank=['plank','プランク',{seconds:30,sets:3}];
+const gym=[
+[['walk','軽いウォーキング',{minutes:20}]],
+[chest,lat,['push','腕立て伏せ',{reps:10,sets:2}],plank],
+[['cardio','有酸素運動',{minutes:40}]],
+[leg,['calf','カーフレイズ',{reps:20,sets:3}],['squat','自重スクワット',{reps:15,sets:3}],plank],
+[['cardio','有酸素運動',{minutes:40}]],
+[chest,lat,strength('leg','レッグプレス',10,3),['calf','カーフレイズ',{reps:20,sets:2}],plank],
+[['cardio','有酸素運動',{minutes:60}]]
+];
+const names=['日','月','火','水','木','金','土'];
+const $=id=>document.getElementById(id);
+let data={version:1,days:{},weights:{}};
+try{const raw=localStorage.getItem(key);if(raw)data=JSON.parse(raw)}catch(e){$('notice').textContent='保存データを読み込めませんでした。'}
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+$('date').value=today();
+let day;
+function persist(){try{localStorage.setItem(key,JSON.stringify(data));$('notice').textContent='端末に保存しました'}catch(e){$('notice').textContent='保存に失敗しました。JSONを出力してください'}}
+function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
+function btn(label,fn,cls){const b=el('button',cls,label);b.type='button';b.onclick=fn;return b}
+function dateKey(){return $('date').value||today()}
+function template(){let dow=new Date(dateKey()+'T12:00:00').getDay();return {english:english.map(copy),gym:gym[dow].map(copy)}}
+function copy(t){const target={...t[2]};if('weight'in target)target.weight=data.weights[t[0]]??null;return {id:t[0],name:t[1],target,status:'pending',actual:null}}
+function openDay(){const k=dateKey();day=data.days[k]||{...template(),location:'',rest:false};$('weekday').textContent=names[new Date(k+'T12:00:00').getDay()]+'曜日';render()}
+function save(){data.days[dateKey()]=day;persist()}
+function describe(obj){return Object.entries(obj).map(([k,v])=>(v===null?'未設定':v)+fields[k]).join(' × ')}
+function ready(t){return Object.values(t.target).every(v=>typeof v==='number'&&Number.isFinite(v))}
+function mark(t,status){if(status==='done'&&!ready(t)){t.status='modified';t.actual={...t.target};save();render();return}t.status=status;t.actual=status==='done'?{...t.target}:status==='missed'?Object.fromEntries(Object.keys(t.target).map(k=>[k,0])):status==='modified'?{...t.target}:null;save();render()}
+function renderTask(t){const box=el('div','task'),r=el('div','row'),d=el('div','desc');d.append(el('strong','',t.name),el('small','',describe(t.target)));r.append(d,btn('達成',()=>mark(t,'done'),t.status==='done'?'active':''),btn('変更',()=>mark(t,'modified'),t.status==='modified'?'alt':''),btn('未実施',()=>mark(t,'missed'),t.status==='missed'?'alt':''));box.append(r);if(t.status!=='pending')box.append(btn('記録解除',()=>mark(t,'pending')));if(t.status==='modified'){const f=el('div','fields');for(const k of Object.keys(t.target)){const l=el('label','',fields[k]),i=el('input');i.type='number';i.min='0';i.step=k==='weight'?'0.5':'1';i.value=t.actual[k]??'';i.onchange=()=>{const v=i.value===''?null:Number(i.value);if(v!==null&&(!Number.isFinite(v)||v<0))return;t.actual[k]=v;save();updateProgress()};l.append(i);f.append(l)}box.append(f);if('weight'in t.target)box.append(btn('この重量を今後の目標に設定',()=>{const w=t.actual.weight;if(w===null||!Number.isFinite(w)||w<=0)return;data.weights[t.id]=w;save();render()}))}return box}
+function group(label,tasks,hidden){const s=el('section'),h=el('div','row spread');h.append(el('h2','',label),btn('一括達成',()=>{for(const t of tasks){if(ready(t)){t.status='done';t.actual={...t.target}}else{t.status='modified';t.actual={...t.target}}}save();render()}));s.append(h);if(!hidden)tasks.forEach(t=>s.append(renderTask(t)));return s}
+function meets(t){return t.status==='done'||(t.status==='modified'&&ready(t)&&t.actual&&Object.entries(t.target).every(([k,v])=>typeof t.actual[k]==='number'&&t.actual[k]>=v))}
+function stats(d){const a=[...d.english,...(d.rest?[]:d.gym)];return [a.filter(meets).length,a.length]}
+function updateProgress(){const [a,b]=stats(day);$('progress').textContent=a+' / '+b+' 達成';$('fill').style.width=(b?a/b*100:0)+'%';let n=0,m=0;for(let i=0;i<7;i++){const dt=new Date(dateKey()+'T12:00:00');dt.setDate(dt.getDate()-i);const k=[dt.getFullYear(),String(dt.getMonth()+1).padStart(2,'0'),String(dt.getDate()).padStart(2,'0')].join('-');if(data.days[k]){const [x,y]=stats(data.days[k]);n+=x;m+=y}}$('weekly').textContent='直近7日（記録日のみ） '+n+' / '+m}
+function render(){const app=$('app');app.replaceChildren();const s=el('section'),p=el('strong','','');p.id='progress';const bar=el('div','bar'),fill=el('div','fill');fill.id='fill';bar.append(fill);const w=el('p','muted');w.id='weekly';s.append(p,bar,w);app.append(s,group('01 / ENGLISH',day.english,false));const g=el('section'),r=el('div','row');const sel=el('select');sel.setAttribute('aria-label','利用店舗');for(const name of ['','上野','本郷','秋葉原','岡崎','その他']){const o=el('option','',name||'店舗を選択');o.value=name;sel.append(o)}sel.value=day.location;sel.onchange=()=>{day.location=sel.value;save()};r.append(sel,btn(day.rest?'休養を解除':'休養日',()=>{day.rest=!day.rest;save();render()},day.rest?'active':''));g.append(r);app.append(g);if(!day.rest)app.append(group('02 / PHYSICAL',day.gym,false));else app.append(el('p','muted','休養日は運動の達成率から除外します。'));updateProgress();renderSettings()}
+function renderSettings(){const s=$('settings');s.replaceChildren(el('h2','','今後の標準重量'));for(const [id,name] of [['chest','チェストプレス'],['lat','ラットプルダウン'],['leg','レッグプレス']]){const r=el('div','row task'),l=el('label','desc',name+' (kg)'),i=el('input');i.type='number';i.min='0';i.step='.5';i.value=data.weights[id]??'';l.append(i);r.append(l,btn('設定',()=>{const v=Number(i.value);if(i.value===''||!Number.isFinite(v)||v<=0)return;data.weights[id]=v;for(const t of day.gym)if(t.id===id&&t.status==='pending')t.target.weight=v;save();render()}));s.append(r)}}
+function download(name,content,type){const a=el('a');const u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+$('export').onclick=()=>download('vivant-'+today()+'.json',JSON.stringify(data,null,2),'application/json');
+$('csv').onclick=()=>{const rows=[['date','group','task','status','target','actual','location','rest']];for(const [date,d] of Object.entries(data.days))for(const group of ['english','gym'])for(const t of d[group])rows.push([date,group,t.name,t.status,JSON.stringify(t.target),JSON.stringify(t.actual),d.location,d.rest]);download('vivant-'+today()+'.csv','\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv')};
+$('restore').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const f=$('file').files[0];if(!f)return;const x=JSON.parse(await f.text());if(x.version!==1||!x.days||!x.weights||!Object.entries(x.days).every(([k,d])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&['english','gym'].every(g=>Array.isArray(d[g])&&d[g].every(t=>typeof t.name==='string'&&t.target&&['pending','done','missed','modified'].includes(t.status)))))throw Error('invalid');if(!confirm('現在のデータをバックアップで置き換えますか？'))return;data=x;persist();openDay()}catch(e){$('notice').textContent='バックアップ形式を確認してください'}finally{$('file').value=''}};
+$('date').onchange=openDay;openDay();
+</script></body></html>
