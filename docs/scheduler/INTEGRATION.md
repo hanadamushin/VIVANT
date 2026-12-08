@@ -82,17 +82,28 @@ flowchart LR
 - 地域依存の Want（ジムの店、シャワー／入浴、研究所でしかできないもの）は、その時間帯の拠点に合うものだけを置く。
 - 週次の定期タスクは、これまでどおりカレンダーの予定から拠点を推定して暫定枠を作る。移動予定がカレンダーに入っていることが前提。「寝る」で選んだ拠点が推定と違えば、確定のときに直す。
 
-## 4. Claude が Sheets を読めるかの検証（最初にやる）
+## 4. Claude が Sheets を読めるかの検証（2026-12-08 実施）
 
-この案は、スケジューラが VIVANT のスプレッドシートを読めることが前提になる。実装の前に確かめる。
+claude.ai の公式コネクタ **Google Sheets**（`get_values` / `update_values` / `append_values` / `get_spreadsheet` / `update_spreadsheet` など）と **Google Drive**（`search_files` など）をつないで、検証用のスプレッドシート（架空のデータ）で確かめた。
 
-| 確認すること | 方法 | 読めない場合 |
-|---|---|---|
-| クラウドの定期タスクがスプレッドシートを読めるか | claude.ai に Google Drive のコネクタをつなぎ、週次の定期タスクのコネクタに加えて、試しに `Training_Menu` を読ませる | 案 C（GAS が習慣の Want を配置）に切り替える |
-| Five Fronts（Artifact）が読めるか | Artifact の `mcp` で Google Drive のコネクタを宣言し、同じシートを読む | 定期タスクだけが読み、Five Fronts は週次の暫定枠を土台にする（今の動き） |
-| 書けるか（`Plan_Days`） | 同上で 1 行追記する | 拠点は Five Fronts の DB だけに置く |
+| 確認したこと | 結果 |
+|---|---|
+| Claude（対話セッション）がスプレッドシートを**名前で見つける** | できた。Drive の `search_files` で `title contains '…' and mimeType = 'application/vnd.google-apps.spreadsheet' and owner = 'me'` |
+| `Training_Menu` を読む | できた（`get_values`） |
+| 新しいシートを足す | できた（`update_spreadsheet` の `addSheet`） |
+| `Plan_Days` に 1 行追記して読み戻す | できた（`append_values` → `get_values`） |
+| Five Fronts と同じ仕組み（Artifact から `mcp` でコネクタを呼ぶ） | 検証ページで本人の操作待ち。Artifact からは、閲覧者本人の許可で同じコネクタを呼ぶ仕組み |
+| 週次の定期タスク（クラウド） | 未確認。定期タスクが使えるコネクタは作成時に決まっていて、今は Gmail・Google Calendar・Slack・Notion などで、**Google Sheets と Google Drive は入っていない**。定期タスクの設定で 2 つを加えれば、Google Calendar と同じ方式で使えるはず |
 
-スプレッドシートの ID はコードやこのリポジトリに書かない。コネクタで名前（`VIVANT LOG`）から探すか、本人の設定（Five Fronts の DB）に置く。
+**結論: 案 A（Sheets を共通の土台にする）で進められる。** 定期タスクに 2 つのコネクタを加えることと、Artifact での確認が残っている。
+
+### 実装での注意（検証で分かったこと）
+
+- **シート ID を持たない。** スプレッドシートは Drive の検索で名前（本番は `VIVANT LOG`）から見つける。ID はコード・このリポジトリ・プロンプトに書かない。同じ名前のファイルが複数あるときは止めて本人に聞く。
+- **値は文字列で返る。** `get_values` は表示値を返すので、`weekday` の `-1` も `"-1"`。数値は読み手で変換する。
+- **日付と時刻は文字列として書く。** そのまま書くと日付型に変換されることがあるので、先頭に `'` を付けるか、列の表示形式を書式なしテキストにする（VIVANT の `setup()` は日付列を `@` にしている）。
+- **タイムゾーン。** 新しく作ったスプレッドシートは既定が `America/Los_Angeles` だった。VIVANT の `setup()` は `Asia/Tokyo` に直すので、本番では問題にならない。
+- **書き手を守る。** コネクタは本人の権限で全シートを書けるので、「シートごとに書き手は 1 つ」（8.2 節）は仕組みではなく規則で守ることになる。スケジューラのプロンプトとコードに、書いてよいシート（`Plan_Days` だけ）を明記する。
 
 ## 5. 段階
 
@@ -100,7 +111,7 @@ flowchart LR
 既存アプリの設計とコードを `docs/scheduler/`・`reference/scheduler/` に置く。コードの変更はなし。
 
 ### フェーズ 1: 読めるかの検証（4 節）
-結果によって、フェーズ 3 で案 A と案 C のどちらで進めるかを決める。
+対話セッションからの読み書きは確認済み。残りは、Artifact からの確認と、週次の定期タスクに Google Sheets・Google Drive のコネクタを加えること。
 
 ### フェーズ 2: 「寝る」に拠点の指定を足す（Five Fronts のみ）
 - 拠点ボタン 5 つ、既定値の推定、DB への保存（3 節）。
@@ -182,7 +193,7 @@ flowchart LR
 1. 習慣の上限の値（7 節。概算 週 14〜21 時間）。
 2. 未定の所要時間: 各店までの移動、店からシャワーまでの移動、愛知の入浴、筋力の日のジムの標準時間。
 3. 習慣と上限を超えたときに、どれから削るか。
-4. Google Drive のコネクタを claude.ai につなぎ、スケジューラに VIVANT のスプレッドシートを読ませてよいか（4 節）。
+4. 週次の定期タスクに Google Sheets・Google Drive のコネクタを加えてよいか（4 節）。
 
 ## 10. 使わない・やらないこと
 
