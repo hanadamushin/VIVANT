@@ -80,34 +80,76 @@ VIVANT 側で「Want」と呼んでいるものは、Five Fronts では **前線
 
 注意: `setup()` は既存シートの列が定義と違うと例外を出す。**既存シートに列を足さず、連携用のデータは新しいシートに置く**。
 
-## 6. 連携用の Want の拡張案（未実装）
+## 6. 連携用の拡張案（未実装）
 
-既存の前線は「週あたり時間」しか表せない。VIVANT の要件を表すため、次の形を提案する。既存の前線は `kind: "project"` としてそのまま扱える。
+方針は `INTEGRATION.md`。新しいデータはすべて**新しいシート**に置き、既存シート（`Training_Menu` `Daily_Log` `Days` `Goals` など）の列は変えない。
+
+### 6.1 拠点（Five Fronts の DB、書ければ Sheets `Plan_Days` にも）
+
+「寝る」で本人が選ぶ。
+
+| 項目 | 型 | 値 |
+|---|---|---|
+| `date` | `YYYY-MM-DD` | 対象日 |
+| `region` | 文字列 | `東京` / `愛知` / `東京→愛知` / `愛知→東京` / `その他` |
+| `region_source` | 文字列 | `auto`（推定のまま）/ `tap`（本人が押し直した） |
+| `wake` | `HH:MM` | 起床予定 |
+| `decided_at` | 日時 | 「寝る」を押した時刻 |
+
+Five Fronts の DB では `days/{YYYY-MM-DD}` に置く想定。移動日の拠点の境目は、カレンダーの移動予定の開始・終了時刻で決める（`region` には持たない）。
+
+### 6.2 日ごとの予定量（Sheets `Schedule_Plan`、新規）
+
+ChatGPT が実績を見て書き、本人が確認する。スケジューラは読むだけ。
+
+| 列 | 型 | 意味 |
+|---|---|---|
+| `date` | `YYYY-MM-DD` | 対象日 |
+| `want_id` | 文字列 | `english` / `gym` など |
+| `minutes` | 数値 | その日の時間（ジムは移動・シャワーを含まない、ジム部分だけ） |
+| `rest` | 真偽 | その日は置かない |
+| `overlap_listening` | 真偽 | ジムにリスニングの聞き流しを重ねる（有酸素・ウォーキングの日のみ） |
+| `note` | 文字列 | 予定名に入れる内容（例: `有酸素40分`、`リスニング11問＋シャドー10分`） |
+| `updated_by` | 文字列 | `chatgpt` / `本人` |
+| `updated_at` | 日時 | 更新時刻 |
+
+規則: 今日より前の行は書き換えない（過去の計画を残す）。同じ `date` × `want_id` は 1 行。
+
+### 6.3 所要時間の表（Sheets `Schedule_Durations`、新規）
+
+本人が決める固定値。複合 Want の組み立てに使う。値が `null` の間は、スケジューラが仮の値を使い、その旨を要約に書く。
+
+| 列 | 例 | 意味 |
+|---|---|---|
+| `key` | `travel:上野→ジム` | 区間や行為の名前 |
+| `region` | `東京` | 拠点 |
+| `minutes` | `null`（未定） | 分 |
+
+初期の行（値はすべて未定）: 各店（上野・本郷・秋葉原・岡崎）までの移動、店から快活CLUB（上野・秋葉原）までの移動、シャワー（**30 分で確定**。実際は 20 分程度）、愛知の帰宅と入浴、筋力の日のジムの標準時間。
+
+### 6.4 Want の拡張（スケジューラ側）
+
+既存の前線は「週あたり時間」しか表せない。習慣型・複合型を表すため、前線に次の項目を足す。既存の前線は `kind: "project"` としてそのまま扱える。
 
 ```jsonc
 {
   "id": "gym",
-  "kind": "composite",          // project | habit | composite
-  "category": "運動",            // カレンダーの [ ] に入る略称
-  "schedule": {                 // habit / composite のみ
-    "weekdays": [0,1,2,3,4,5,6],// 日=0
-    "window": ["19:00", "23:30"],// 置いてよい時間帯
-    // ジム部分の分数。有酸素・ウォーキングは Training_Menu の minutes、筋力の日（月・水・金）は未定
-    "minutesByWeekday": { "0": 20, "1": null, "2": 40, "3": null, "4": 40, "5": null, "6": 60 }
+  "kind": "composite",            // project | habit | composite
+  "short": "運動",                 // カレンダーの [ ] に入る略称
+  "budget": "habit",              // project（週 30h の上限）| habit（習慣の上限、INTEGRATION.md 7 節）
+  "daily": true,                  // 毎日置く（毎晩ジム）。休みは Schedule_Plan.rest
+  "window": ["18:00", "24:00"],   // 置いてよい時間帯
+  "minutesFrom": "Schedule_Plan", // なければ Training_Menu の曜日別の標準
+  "regionChains": {               // 拠点ごとの組み立て（分は Schedule_Durations）
+    "東京": ["travel:店", "gym", "travel:店→快活CLUB", "shower"],
+    "愛知": ["travel:店", "gym", "travel:帰宅", "bath"],
+    "その他": null                 // 置かない
   },
-  "regionRules": {              // 地域依存
-    "東京": { "venues": ["上野", "本郷", "秋葉原"], "chain": ["移動", "ジム", "移動", "シャワー（快活CLUB 上野/秋葉原）"] },
-    "岡崎": { "venues": ["岡崎"], "chain": ["移動", "ジム", "帰宅", "入浴（自宅）"] }
-  },
-  "components": [               // composite: 1 つの予定にまとめる部品と所要時間（分）
-    { "name": "移動", "minutes": { "東京": null, "岡崎": null } },
-    { "name": "ジム", "minutes": "fromMenu" },
-    { "name": "移動・シャワー/入浴", "minutes": { "東京": null, "岡崎": null } }
-  ],
-  "vivantTaskIds": ["chest", "lat", "push", "plank"], // 実績との突き合わせ用
-  "priority": 2,                 // 小さいほど優先。削る順の根拠にする
-  "weeklyTargetH": null          // habit / composite は schedule から算出
+  "venues": { "東京": ["上野", "秋葉原", "本郷"], "愛知": ["岡崎"] },
+  "overlap": { "with": "english.listening_review", "when": "cardio|walk", "flag": "Schedule_Plan.overlap_listening" },
+  "vivantTaskIds": ["cardio", "walk", "chest", "lat", "leg", "push", "calf", "squat", "plank"],
+  "priority": 2                   // 小さいほど優先。上限を超えたときに削る順
 }
 ```
 
-`null` は本人が決める値（移動・入浴の所要時間など）。決め方は `INTEGRATION.md` 5 節。
+カレンダーには複合 Want を 1 つの予定として置き、説明欄に内訳（`移動10 / ジム40 / 移動5 / シャワー30`）を書く。
