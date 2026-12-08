@@ -92,10 +92,10 @@ claude.ai の公式コネクタ **Google Sheets**（`get_values` / `update_value
 | `Training_Menu` を読む | できた（`get_values`） |
 | 新しいシートを足す | できた（`update_spreadsheet` の `addSheet`） |
 | `Plan_Days` に 1 行追記して読み戻す | できた（`append_values` → `get_values`） |
-| Five Fronts と同じ仕組み（Artifact から `mcp` でコネクタを呼ぶ） | 検証ページで本人の操作待ち。Artifact からは、閲覧者本人の許可で同じコネクタを呼ぶ仕組み |
-| 週次の定期タスク（クラウド） | 未確認。定期タスクが使えるコネクタは作成時に決まっていて、今は Gmail・Google Calendar・Slack・Notion などで、**Google Sheets と Google Drive は入っていない**。定期タスクの設定で 2 つを加えれば、Google Calendar と同じ方式で使えるはず |
+| Five Fronts と同じ仕組み（Artifact から `mcp` でコネクタを呼ぶ） | できた。検証用の Artifact で、Drive の検索 → `Training_Menu` の読み取り → `Plan_Days` への追記と読み戻しまで成功（本人が開いてボタンを押し、初回にコネクタの利用を許可） |
+| 週次の定期タスク（クラウド） | コネクタを追加済み。旧タスクはコネクタが作成時に固定されていて Sheets・Drive が入っておらず、プロンプトだけを安全に書き換える手段もなかったため、Google Calendar・Sheets・Drive を持つ新しい定期タスクに作り直した（2026-12-08、旧タスクは停止）。実際に読めるかは、Sheets を使う処理を入れたときに確認する |
 
-**結論: 案 A（Sheets を共通の土台にする）で進められる。** 定期タスクに 2 つのコネクタを加えることと、Artifact での確認が残っている。
+**結論: 案 A（Sheets を共通の土台にする）で進める。** 対話セッションと Artifact（Five Fronts と同じ仕組み）からの読み書きを確認した。週次の定期タスクにもコネクタを加えた。
 
 ### 実装での注意（検証で分かったこと）
 
@@ -111,7 +111,7 @@ claude.ai の公式コネクタ **Google Sheets**（`get_values` / `update_value
 既存アプリの設計とコードを `docs/scheduler/`・`reference/scheduler/` に置く。コードの変更はなし。
 
 ### フェーズ 1: 読めるかの検証（4 節）
-対話セッションからの読み書きは確認済み。残りは、Artifact からの確認と、週次の定期タスクに Google Sheets・Google Drive のコネクタを加えること。
+完了（2026-12-08）。対話セッションと Artifact から読み書きでき、週次の定期タスクにもコネクタを加えた。
 
 ### フェーズ 2: 「寝る」に拠点の指定を足す（Five Fronts のみ）
 - 拠点ボタン 5 つ、既定値の推定、DB への保存（3 節）。
@@ -193,7 +193,7 @@ claude.ai の公式コネクタ **Google Sheets**（`get_values` / `update_value
 1. 習慣の上限の値（7 節。概算 週 14〜21 時間）。
 2. 未定の所要時間: 各店までの移動、店からシャワーまでの移動、愛知の入浴、筋力の日のジムの標準時間。
 3. 習慣と上限を超えたときに、どれから削るか。
-4. 週次の定期タスクに Google Sheets・Google Drive のコネクタを加えてよいか（4 節）。
+4. VIVANT LOG のスプレッドシートを作る時期（GAS の `setup()` を実行すると作られる。連携の検証は別の検証用ファイルで済ませた）。
 
 ## 10. 使わない・やらないこと
 

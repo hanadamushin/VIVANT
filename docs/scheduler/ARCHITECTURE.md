@@ -8,7 +8,7 @@
 
 | 部品 | 実行環境 | いつ動くか | 役割 |
 |---|---|---|---|
-| **週次スケジュール暫定**（定期タスク） | Claude のクラウド定期タスク（Routines / Scheduled）。Google Calendar コネクタ | 毎週日曜の夜（自動） | 来週 7 日分の `[暫定]` 枠を作る |
+| **週次スケジュール暫定**（定期タスク） | Claude のクラウド定期タスク（Routines / Scheduled）。Google Calendar・Google Sheets・Google Drive のコネクタ（Sheets・Drive は VIVANT 連携の準備で、まだ使っていない） | 毎週日曜 19:49（自動） | 来週 7 日分の `[暫定]` 枠を作る |
 | **Five Fronts**（Web アプリ） | claude.ai Artifact（単一 HTML）。Artifact DB・Google Calendar コネクタ・Claude 呼び出し（`sample`）を使う | 毎晩、本人が「寝る」を押したとき | 起床予定を受け取り、その日の枠を `[確定]` させる。前線（= Want）の設定画面 |
 | Google Calendar | Google | — | 予定の唯一の置き場所。本人はカレンダーで予定を見る |
 | Artifact DB | claude.ai（本人のみ読み書き） | — | 前線の設定、週の上限、最後の起床予定、直近の確定結果 |
