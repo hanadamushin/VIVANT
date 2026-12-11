@@ -106,6 +106,24 @@ test('集計: 未記録は分母に入れない、休養日の運動も入れな
   assert.deepEqual([t.words, t.listen, t.cardio, t.trainingDays], [100, 8, 40, 1]);
 });
 
+test('記録日は 0:00 ではなく「寝る」で切り替わる', () => {
+  const at = (d, h, m = 0) => { const [y, mo, dd] = d.split('-').map(Number); return new Date(y, mo - 1, dd, h, m); };
+  // 1/1 の夜、まだ寝るを押していない（最後に締めたのは 12/31）
+  assert.equal(C.recordDay('2026-12-31', at('2027-01-01', 23)), '2027-01-01');
+  // 日付が変わって 1/2 の 1:30。寝るを押すまでは 1/1 のまま
+  assert.equal(C.recordDay('2026-12-31', at('2027-01-02', 1, 30)), '2027-01-01');
+  // 1/2 の 2:00 に寝るを押した（対象日 1/2 → 1/1 を締める）
+  assert.equal(C.closingDay('2027-01-02'), '2027-01-01');
+  assert.equal(C.recordDay('2027-01-01', at('2027-01-02', 2, 1)), '2027-01-02');
+  // 1/1 の 23:30 に「明日」を対象に寝るを押した場合も、その時点で 1/2 に切り替わる
+  assert.equal(C.recordDay(C.closingDay('2027-01-02'), at('2027-01-01', 23, 31)), '2027-01-02');
+  // 押し忘れが続いても、前日より前にはさかのぼらない
+  assert.equal(C.recordDay('2026-12-25', at('2027-01-03', 13)), '2027-01-02');
+  // 寝るの記録がない: 5:00 前は前日、以降は今日
+  assert.equal(C.recordDay(null, at('2027-01-02', 3)), '2027-01-01');
+  assert.equal(C.recordDay(null, at('2027-01-02', 9)), '2027-01-02');
+});
+
 test('初期シートの見出しは VIVANT の既存シートと同じ', () => {
   assert.deepEqual(C.HEADERS.Daily_Log, ['date', 'task_id', 'category', 'name', 'status', 'target_json', 'actual_json', 'location', 'rest', 'updated_at']);
   assert.equal(C.seedTrainingMenu().filter(r => r[0] === 5).length, 5);

@@ -66,7 +66,7 @@ status: `pending`（未記録）／`done`（達成）／`modified`（予定と�
 | `projects/{id}` | 前線。name, short, color, colorId（カレンダーの色）, aliases（予定名のタグの別名）, kind（project / habit）, habitCategory, weeklyTarget, deadline, deadlineLabel, place, note, order |
 | `settings/profile` | `{text}` 本人の前提（LLM に渡す自由記述） |
 | `settings/budget` | `{weeklyCapH}` プロジェクト型の週の上限 |
-| `settings/night` | `{lastWake, lastRegion}` |
+| `settings/night` | `{lastWake, lastRegion, closedDay, closedAt}`。closedDay は最後に「寝る」で締めた日（対象日の前日）。記録タブの既定の日付はこの翌日（`core.js` の `recordDay`） |
 | `settings/lastPlan` | 直近の確定 `{day, wake, region, blocks, busy, note, at}` |
 | `settings/sheet` | `{id}` VIVANT LOG の ID のキャッシュ |
 | `sleep/{日付}` | `{sleptAt, wakePlan, target, region}` |

@@ -208,6 +208,25 @@
     return { placed: placed, wins: wins, notes: notes };
   }
 
+  /* ---------- 記録日 ---------- */
+  function ymdOf(d) { return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate(); }
+  function shiftYmd(s, n) { var p = String(s).split('-').map(Number); var d = new Date(p[0], p[1] - 1, p[2]); d.setDate(d.getDate() + n); return ymdOf(d); }
+  /**
+   * 記録タブで最初に開く日。日付は 0:00 ではなく「寝る」で切り替わる。
+   * closedDay = 最後に「寝る」で締めた日（寝るの対象日の前日）。
+   * - 締めた日の翌日を記録日にする（1/2 の 2:00 に寝るを押すまでは 1/1）。
+   * - 寝るを押し忘れても、前日より前にはさかのぼらない。
+   * - 寝るの記録がなければ、5:00 前は前日、それ以降は今日。
+   */
+  function recordDay(closedDay, now) {
+    var today = ymdOf(now), yesterday = shiftYmd(today, -1);
+    if (!closedDay) return now.getHours() < 5 ? yesterday : today;
+    var d = shiftYmd(closedDay, 1);
+    return d < yesterday ? yesterday : d;
+  }
+  /** 「寝る」の対象日（YYYY-MM-DD）から、その操作で締める日 */
+  function closingDay(targetYmd) { return shiftYmd(targetYmd, -1); }
+
   /* ---------- 実績 ---------- */
   /** 目標を満たしたか。done は満たした扱い。modified は全項目が目標以上なら満たした扱い */
   function meets(t) {
@@ -307,7 +326,7 @@
     HEADERS: HEADERS, seedTrainingMenu: seedTrainingMenu, seedScheduleBlocks: seedScheduleBlocks, seedDurations: seedDurations,
     REGIONS: REGIONS, rowsToObjects: rowsToObjects, regionEnds: regionEnds, findTravel: findTravel, guessRegion: guessRegion,
     subtract: subtract, fit: fit, blocksForDay: blocksForDay, applyPlan: applyPlan, duration: duration, chainMinutes: chainMinutes,
-    placeHabits: placeHabits, meets: meets, dayStats: dayStats, rate: rate, totals: totals, safeJson: safeJson, hhmm: hhmm
+    placeHabits: placeHabits, recordDay: recordDay, closingDay: closingDay, shiftYmd: shiftYmd, meets: meets, dayStats: dayStats, rate: rate, totals: totals, safeJson: safeJson, hhmm: hhmm
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FF_CORE = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

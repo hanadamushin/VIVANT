@@ -171,6 +171,7 @@ nav.tabs button[aria-current="page"] svg{background:var(--primary-container);col
   <!-- 記録 -->
   <div id="tab-log" class="wrap" style="gap:16px" hidden>
     <div class="dnav"><button class="ibtn" data-act="logPrev" aria-label="前の日">‹</button><b id="logDate"></b><button class="ibtn" data-act="logNext" aria-label="次の日">›</button></div>
+    <div class="hint" id="logDayHint" style="text-align:center;margin-top:-8px"></div>
     <div id="logBody"><div class="box"><span class="hint">読み込み中…</span></div></div>
   </div>
 
@@ -222,7 +223,9 @@ const AUTO_MARK="Five Fronts 自動配分", LM_MARK="LifeManager自動配置";
 const PREP_MIN=45, BUF_MIN=15, BED_MIN=24*60+30;
 const HABIT_TAG={gym:"運動",english:"英語"}, CAT_LABEL={english:"英語",gym:"運動"};
 const UNITS={words:"語",listen:"問",shadow:"分",speak:"分",weight:"kg",reps:"回",sets:"セット",seconds:"秒",minutes:"分"};
-const S={db:null, mcp:null, sample:null, projects:[], profile:"", lastWake:null, last:null, cap:null, book:null, cfg:{}, tab:"plan", logDate:ymd(new Date())};
+const S={db:null, mcp:null, sample:null, projects:[], profile:"", lastWake:null, last:null, cap:null, book:null, cfg:{}, tab:"plan", logDate:null, logPinned:false, closedDay:null};
+// 記録日は 0:00 ではなく「寝る」で切り替わる（core.js の recordDay）
+const recordDay=()=>C.recordDay(S.closedDay,new Date());
 const proj=id=>S.projects.find(p=>p.id===id);
 const projects=()=>S.projects.filter(p=>p.kind!=="habit");
 const habitFront=cat=>S.projects.find(p=>p.kind==="habit"&&p.habitCategory===cat);
@@ -414,6 +417,7 @@ async function openSleep(){
     <div><p class="lbl" id="slFirst">予定を確認中…</p>
     <div class="chips wakes" id="wakes">${Array.from({length:13},(_,i)=>7*60+i*30).map(m=>`<button data-act="wake" data-m="${m}" aria-pressed="false">${hhmm(m)}</button>`).join("")}</div></div>
     <div class="fld"><label for="wakeOther">ほかの時刻</label><input id="wakeOther" type="time" step="900"></div>
+    <div id="slLog"></div>
     <div class="r"><button class="btn ghost" data-act="close">やめる</button><button class="btn pri" id="slGo" data-act="go" disabled>おやすみ — 登録を始める</button></div>
   </div></div>`;
   N.pick=m=>{ N.wake=m; document.querySelectorAll("#wakes button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.m===m)); $("#slGo").disabled=false; };
@@ -440,6 +444,14 @@ async function openSleep(){
         if(N.wake>rec) N.pick(rec);
       } else $("#slFirst").textContent=`起床（${dayLbl(day)}は固定の予定がありません）`;
     }catch(e){ if(seq===N.seq) $("#slFirst").textContent="起床（予定を読めませんでした。登録時にもう一度読み込みます）"; }
+    // この操作で締める日の記録の残り
+    const closing=C.closingDay(ymd(day)); $("#slLog").innerHTML="";
+    if(S.book){ try{ const ld=await loadDay(closing); if(seq!==N.seq) return;
+      const ts=Object.entries(ld.groups).flatMap(([c,t])=>t.filter(()=>!(ld.rest&&c==="gym")));
+      const pend=ts.filter(t=>t.status==="pending").length;
+      $("#slLog").innerHTML=pend?`<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>${md(closing)} の記録: 未記録 ${pend} / ${ts.length} 件。寝るを押すと記録日が ${md(ymd(day))} に切り替わります。</span><button class="btn sm" data-act="goLog" data-d="${closing}">先に記録する</button></div>`
+        :`<div class="note">${md(closing)} の記録は済んでいます。寝るを押すと記録日が ${md(ymd(day))} に切り替わります。</div>`;
+    }catch(_){ } }
   };
   N.setDay(targetDay().getTime()===t0.getTime()?0:1);
 }
@@ -458,7 +470,8 @@ async function run(){
   try{
     let d=step("就寝・起床予定・拠点を記録");
     await S.db.doc("sleep/"+ymd(new Date(Date.now()-5*36e5))).set({sleptAt:Date.now(),wakePlan:`${ymd(day)}T${hhmm(wake)}`,target:ymd(day),region});
-    await S.db.doc("settings/night").set({lastWake:hhmm(wake),lastRegion:region});
+    await S.db.doc("settings/night").set({lastWake:hhmm(wake),lastRegion:region,closedDay:C.closingDay(ymd(day)),closedAt:Date.now()});
+    S.closedDay=C.closingDay(ymd(day)); S.logPinned=false;
     if(S.book){ try{ await upsert("Plan_Days",r=>String(r[0])===ymd(day),[ymd(day),region,N.regionSource==="auto"?"auto":"tap",hhmm(wake),new Date().toISOString()]); }catch(_){ } }
     d();
     d=step("予定を確認"); const b=new Date(day); b.setDate(b.getDate()+1); b.setHours(3); const events=await listEvents(day,b); d();
@@ -555,6 +568,8 @@ function bulk(cat){ let need=false; L.day.groups[cat].forEach(t=>{ if(ready(t)){
   if(need){ toast("重量が未設定の種目があります。入力して保存してください"); renderLog(); } else saveDay(); }
 async function openLog(date){
   S.logDate=date; $("#logDate").textContent=`${md(date)}（${WD[dayOf(date).getDay()]}）`;
+  const rd=recordDay();
+  $("#logDayHint").innerHTML=date===rd?`記録日（「寝る」を押すと次の日に切り替わります）`:`<button class="btn ghost sm" data-act="logToday">記録日（${md(rd)}）に戻る</button>`;
   if(!S.book){ $("#logBody").innerHTML=`<div class="box"><span class="hint">記録には Google スプレッドシート「${BOOK}」を使います。設定タブで作成してください。</span></div>`; return; }
   $("#logBody").innerHTML=`<div class="box"><span class="hint">読み込み中…</span></div>`;
   try{ L.day=await loadDay(date); renderLog(); renderStats(); }catch(e){ $("#logBody").innerHTML=`<div class="banner">${esc(errText(e))}</div>`; }
@@ -648,7 +663,7 @@ function render(){
 function showTab(t,date){
   S.tab=t; ["plan","log","settings"].forEach(x=>{ $("#tab-"+x).hidden=x!==t; });
   document.querySelectorAll("nav.tabs button").forEach(b=>{ if(b.dataset.tab===t) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
-  if(t==="log"&&S.mcp) openLog(date||S.logDate);
+  if(t==="log"&&S.mcp){ if(date) S.logPinned=true; openLog(date||(S.logPinned&&S.logDate)||recordDay()); }
   if(t==="settings") renderHabitSet();
   if(t==="plan") renderWeek();
 }
@@ -666,8 +681,10 @@ document.addEventListener("click",async e=>{
     case "go": run(); break;
     case "close": case "scrim": closeModal(); break;
     case "weekRegion": b.disabled=true; await cycleWeekRegion(b.dataset.d); break;
-    case "logPrev": openLog(ymd(addDays(dayOf(S.logDate),-1))); break;
-    case "logNext": openLog(ymd(addDays(dayOf(S.logDate),1))); break;
+    case "logPrev": S.logPinned=true; openLog(ymd(addDays(dayOf(S.logDate),-1))); break;
+    case "logNext": S.logPinned=true; openLog(ymd(addDays(dayOf(S.logDate),1))); break;
+    case "logToday": S.logPinned=false; openLog(recordDay()); break;
+    case "goLog": { N.running=false; $("#modalRoot").innerHTML=""; try{ history.replaceState(null,"","#log"); }catch(_){ } showTab("log",b.dataset.d); break; }
     case "mark": if(!L.busy) mark(b.dataset.c,+b.dataset.i,b.dataset.s); break;
     case "bulk": if(!L.busy) bulk(b.dataset.c); break;
     case "saveActual": { const t=L.day.groups[b.dataset.c][+b.dataset.i];
@@ -718,7 +735,8 @@ render();
   const lt=setTimeout(()=>{ if(!S.projects.length) $("#banner").innerHTML=`<div class="banner">データにまだ届きません。通信状況を確認してください。</div>`; },10000);
   db.collection("projects").onSnapshot(s=>{ S.projects=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order??99)-(b.order??99)); if(!s.metadata.fromCache){ clearTimeout(lt); $("#banner").innerHTML=""; } render(); },fail);
   db.doc("settings/profile").onSnapshot(s=>{ S.profile=s.exists?String(s.data().text||""):""; },fail);
-  db.doc("settings/night").onSnapshot(s=>{ S.lastWake=s.exists?s.data().lastWake:null; S.lastRegion=s.exists?s.data().lastRegion:null; },fail);
+  db.doc("settings/night").onSnapshot(s=>{ const v=s.exists?s.data():{}; S.lastWake=v.lastWake||null; S.lastRegion=v.lastRegion||null;
+    const prev=S.closedDay; S.closedDay=v.closedDay||null; if(prev!==S.closedDay&&S.tab==="log"&&!S.logPinned&&S.mcp) openLog(recordDay()); },fail);
   db.doc("settings/budget").onSnapshot(s=>{ S.cap=s.exists?(+s.data().weeklyCapH||null):null; render(); },fail);
   db.doc("settings/lastPlan").onSnapshot(s=>{ S.last=s.exists?s.data():null; render(); },fail);
   try{ const sd=await db.doc("settings/sheet").get(); if(sd.exists&&sd.data().id) S.book=sd.data().id; if(!S.book) await findBook(); }catch(e){ $("#banner").innerHTML=`<div class="banner">${esc(errText(e))}</div>`; }
