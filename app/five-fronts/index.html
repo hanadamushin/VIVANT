@@ -127,6 +127,9 @@ nav.tabs button[aria-current="page"] svg{background:var(--primary-container);col
 .task .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .task .desc{flex:1 1 160px}
 .task .desc small{display:block;color:var(--on-surface-var);font-size:13px}
+.xtag{display:inline-block;font-size:11px;font-weight:500;padding:1px 6px;border-radius:6px;background:var(--primary-container);color:var(--on-primary-container);vertical-align:middle}
+.addx{border-top:1px solid var(--outline-var);padding-top:12px;display:grid;gap:8px}
+.addx .chips small{color:var(--on-surface-var);font-size:12px;margin-left:4px}
 .st{display:flex;gap:6px}
 .st button{min-height:36px;border:1px solid var(--outline);background:transparent;border-radius:18px;padding:0 12px;font-size:13px;font-weight:500;color:var(--on-surface-var)}
 .st button.on-done{background:var(--success);border-color:var(--success);color:var(--surface)}
@@ -447,7 +450,7 @@ async function openSleep(){
     // この操作で締める日の記録の残り
     const closing=C.closingDay(ymd(day)); $("#slLog").innerHTML="";
     if(S.book){ try{ const ld=await loadDay(closing); if(seq!==N.seq) return;
-      const ts=Object.entries(ld.groups).flatMap(([c,t])=>t.filter(()=>!(ld.rest&&c==="gym")));
+      const ts=Object.entries(ld.groups).flatMap(([c,t])=>t.filter(x=>planned(x)&&!(ld.rest&&c==="gym")));
       const pend=ts.filter(t=>t.status==="pending").length;
       $("#slLog").innerHTML=pend?`<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>${md(closing)} の記録: 未記録 ${pend} / ${ts.length} 件。寝るを押すと記録日が ${md(ymd(day))} に切り替わります。</span><button class="btn sm" data-act="goLog" data-d="${closing}">先に記録する</button></div>`
         :`<div class="note">${md(closing)} の記録は済んでいます。寝るを押すと記録日が ${md(ymd(day))} に切り替わります。</div>`;
@@ -524,7 +527,8 @@ async function cycleWeekRegion(date){
 }
 
 /* ---------- 記録（VIVANT LOG） ---------- */
-const L={day:null,busy:false};
+const L={day:null,busy:false,adding:null};
+const live=t=>t.status!=="removed", planned=t=>live(t)&&!t.extra;
 function describe(t){ return Object.entries(t).map(([k,v])=>(v===null?"未設定":v)+(UNITS[k]||"")).join(" × "); }
 function ready(t){ return Object.values(t.target).every(v=>typeof v==="number"&&isFinite(v)); }
 async function loadDay(date){
@@ -532,9 +536,9 @@ async function loadDay(date){
   const weights={}; goals.forEach(g=>{ const w=parseFloat(g.weight_kg); if(w>0) weights[g.task_id]=w; });
   const dow=dayOf(date).getDay();
   const dr=days.find(r=>String(r.date)===date);
-  const day={date,location:dr?String(dr.location||""):"",rest:dr?String(dr.rest)==="TRUE":false,revision:dr?(+dr.revision||0):0,groups:{},weights};
+  const day={date,location:dr?String(dr.location||""):"",rest:dr?String(dr.rest)==="TRUE":false,revision:dr?(+dr.revision||0):0,groups:{},weights,menu};
   const rows=log.filter(r=>String(r.date)===date);
-  if(rows.length){ rows.forEach(r=>{ (day.groups[r.category]=day.groups[r.category]||[]).push({id:r.task_id,name:r.name,status:r.status||"pending",target:C.safeJson(r.target_json)||{},actual:C.safeJson(r.actual_json)}); }); day.fromLog=true; }
+  if(rows.length){ rows.forEach(r=>{ (day.groups[r.category]=day.groups[r.category]||[]).push({id:r.task_id,name:r.name,status:r.status||"pending",target:C.safeJson(r.target_json)||{},actual:C.safeJson(r.actual_json),extra:C.isExtra(r.task_id)}); }); day.fromLog=true; }
   else menu.filter(r=>+r.weekday===-1||+r.weekday===dow).forEach(r=>{ const t=C.safeJson(r.target_json)||{}; if("weight" in t&&weights[r.task_id]!==undefined) t.weight=weights[r.task_id];
     (day.groups[r.category]=day.groups[r.category]||[]).push({id:r.task_id,name:r.name,target:t,status:"pending",actual:null}); });
   return day;
@@ -549,10 +553,10 @@ async function saveDay(){
     Object.entries(d.groups).forEach(([cat,ts])=>ts.forEach(t=>{
       let a=null; if(t.status==="done") a=t.target; if(t.status==="missed") a=Object.fromEntries(Object.keys(t.target).map(k=>[k,0])); if(t.status==="modified") a=t.actual;
       rows.push([d.date,t.id,cat,t.name,t.status,JSON.stringify(t.target),a===null?"":JSON.stringify(a),d.location,d.rest,now]); }));
-    const lv=await readRaw("Daily_Log"); const idx=[]; lv.forEach((r,i)=>{ if(i>0&&String(r[0])===d.date) idx.push(i+1); });
-    if(idx.length===rows.length&&idx.every((v,i)=>v===idx[0]+i)) await sh("update_values",{spreadsheetId:S.book,range:`Daily_Log!A${idx[0]}:J${idx[0]+rows.length-1}`,values:rows});
-    else if(!idx.length) await sh("append_values",{spreadsheetId:S.book,range:"Daily_Log!A1",values:rows});
-    else throw {message:"Daily_Log の同じ日の行が連続していません。シートを確認してください。"};
+    // 既存の行は task_id で照合して上書きし、新しい行（追加した種目など）は末尾に足す。行は消さない
+    const w=C.planLogWrites(await readRaw("Daily_Log"),d.date,rows);
+    for(const u of w.updates) await sh("update_values",{spreadsheetId:S.book,range:`Daily_Log!A${u.start}:J${u.start+u.values.length-1}`,values:u.values});
+    if(w.appends.length) await sh("append_values",{spreadsheetId:S.book,range:"Daily_Log!A1",values:w.appends});
     const row=[d.date,d.location,d.rest,cur+1];
     if(ix>0) await sh("update_values",{spreadsheetId:S.book,range:`Days!A${ix+1}:D${ix+1}`,values:[row]}); else await sh("append_values",{spreadsheetId:S.book,range:"Days!A1",values:[row]});
     d.revision=cur+1; d.fromLog=true; delete SHEET_CACHE.Daily_Log; delete SHEET_CACHE.Days; toast("保存しました");
@@ -564,28 +568,37 @@ function mark(cat,i,st){
   if(st==="modified"||(st==="done"&&!ready(t))){ t.status="modified"; t.actual={...t.target}; t.editing=true; renderLog(); return; }
   t.status=st; t.actual=st==="done"?{...t.target}:st==="missed"?Object.fromEntries(Object.keys(t.target).map(k=>[k,0])):null; t.editing=false; saveDay();
 }
-function bulk(cat){ let need=false; L.day.groups[cat].forEach(t=>{ if(ready(t)){ t.status="done"; t.actual={...t.target}; } else { t.status="modified"; t.actual={...t.target}; t.editing=true; need=true; } });
+function bulk(cat){ let need=false; L.day.groups[cat].filter(planned).forEach(t=>{ if(ready(t)){ t.status="done"; t.actual={...t.target}; } else { t.status="modified"; t.actual={...t.target}; t.editing=true; need=true; } });
   if(need){ toast("重量が未設定の種目があります。入力して保存してください"); renderLog(); } else saveDay(); }
+function addExtra(cat,base){
+  const c=C.extraChoices(L.day.menu,cat).find(x=>x.id===base); if(!c) return;
+  const ts=L.day.groups[cat]=L.day.groups[cat]||[]; const t={...c.target};
+  if("weight" in t&&L.day.weights[base]!==undefined) t.weight=L.day.weights[base];
+  ts.push({id:C.extraId(base,ts.map(x=>x.id)),name:c.name,target:t,status:"pending",actual:null,extra:true}); L.adding=null; saveDay();
+}
 async function openLog(date){
   S.logDate=date; $("#logDate").textContent=`${md(date)}（${WD[dayOf(date).getDay()]}）`;
   const rd=recordDay();
   $("#logDayHint").innerHTML=date===rd?`記録日（「寝る」を押すと次の日に切り替わります）`:`<button class="btn ghost sm" data-act="logToday">記録日（${md(rd)}）に戻る</button>`;
   if(!S.book){ $("#logBody").innerHTML=`<div class="box"><span class="hint">記録には Google スプレッドシート「${BOOK}」を使います。設定タブで作成してください。</span></div>`; return; }
   $("#logBody").innerHTML=`<div class="box"><span class="hint">読み込み中…</span></div>`;
-  try{ L.day=await loadDay(date); renderLog(); renderStats(); }catch(e){ $("#logBody").innerHTML=`<div class="banner">${esc(errText(e))}</div>`; }
+  try{ L.day=await loadDay(date); L.adding=null; renderLog(); renderStats(); }catch(e){ $("#logBody").innerHTML=`<div class="banner">${esc(errText(e))}</div>`; }
 }
 function renderLog(){
   const d=L.day; if(!d) return; const dis=L.busy?"disabled":"";
   const venues=(SHEET_CACHE.Venues?.rows||[]).map(v=>String(v.label)).filter(Boolean);
   const locs=[...new Set([...venues,"その他"])];
-  const all=Object.entries(d.groups).flatMap(([c,ts])=>ts.filter(()=>!(d.rest&&c==="gym")));
+  const all=Object.entries(d.groups).flatMap(([c,ts])=>ts.filter(t=>planned(t)&&!(d.rest&&c==="gym")));
   const done=all.filter(t=>C.meets(t)).length;
   const grp=(cat,ts)=>`<div class="box grp"><div class="grp-h"><b>${esc(CAT_LABEL[cat]||cat)}</b><button class="btn tonal sm" data-act="bulk" data-c="${esc(cat)}" ${dis}>一括達成</button></div>
-    ${ts.map((t,i)=>`<div class="task"><div class="row"><div class="desc"><b>${esc(t.name)}</b><small>${esc(describe(t.target))}${t.status==="modified"&&t.actual&&!t.editing?` → 実績 ${esc(describe(t.actual))}`:""}</small></div>
+    ${ts.map((t,i)=>!live(t)?"":`<div class="task"><div class="row"><div class="desc"><b>${esc(t.name)}${t.extra?` <span class="xtag">追加</span>`:""}</b><small>${esc(describe(t.target))}${t.status==="modified"&&t.actual&&!t.editing?` → 実績 ${esc(describe(t.actual))}`:""}</small></div>
       <div class="st"><button class="${t.status==="done"?"on-done":""}" data-act="mark" data-c="${esc(cat)}" data-i="${i}" data-s="done" ${dis}>達成</button><button class="${t.status==="modified"?"on-mod":""}" data-act="mark" data-c="${esc(cat)}" data-i="${i}" data-s="modified" ${dis}>変更</button><button class="${t.status==="missed"?"on-miss":""}" data-act="mark" data-c="${esc(cat)}" data-i="${i}" data-s="missed" ${dis}>未実施</button></div></div>
-      ${t.status!=="pending"&&!t.editing?`<div><button class="btn ghost sm" data-act="mark" data-c="${esc(cat)}" data-i="${i}" data-s="pending" ${dis}>未記録に戻す</button></div>`:""}
+      ${(t.status!=="pending"&&!t.editing)||t.extra?`<div class="r" style="justify-content:flex-start">${t.status!=="pending"&&!t.editing?`<button class="btn ghost sm" data-act="mark" data-c="${esc(cat)}" data-i="${i}" data-s="pending" ${dis}>未記録に戻す</button>`:""}${t.extra?`<button class="btn ghost sm" data-act="rmExtra" data-c="${esc(cat)}" data-i="${i}" ${dis}>この追加を取り消す</button>`:""}</div>`:""}
       ${t.editing?`<div class="fields">${Object.keys(t.target).map(k=>`<label>${esc(UNITS[k]||k)}<input type="number" inputmode="decimal" min="0" step="${k==="weight"?"0.5":"1"}" data-act="actual" data-c="${esc(cat)}" data-i="${i}" data-k="${esc(k)}" value="${t.actual?.[k]??""}"></label>`).join("")}</div>
-        <div class="r">${"weight" in t.target?`<button class="btn ghost sm" data-act="setWeight" data-c="${esc(cat)}" data-i="${i}" ${dis}>この重量を今後の目標に</button>`:""}<button class="btn pri sm" data-act="saveActual" data-c="${esc(cat)}" data-i="${i}" ${dis}>実績を保存</button></div>`:""}</div>`).join("")}</div>`;
+        <div class="r">${"weight" in t.target?`<button class="btn ghost sm" data-act="setWeight" data-c="${esc(cat)}" data-i="${i}" ${dis}>この重量を今後の目標に</button>`:""}<button class="btn pri sm" data-act="saveActual" data-c="${esc(cat)}" data-i="${i}" ${dis}>実績を保存</button></div>`:""}</div>`).join("")}
+    ${(()=>{ const ch=C.extraChoices(d.menu||[],cat); if(!ch.length) return "";
+      return L.adding===cat?`<div class="addx"><p class="lbl">追加する種目（その日の予定メニューとは別に記録します。達成率には入れず、累計には入れます）</p><div class="chips">${ch.map(c=>`<button data-act="addExtra" data-c="${esc(cat)}" data-id="${esc(c.id)}" ${dis}>${esc(c.name)} <small>${c.weekdays.map(w=>WD[w]).join("")}・${esc(describe(c.target))}</small></button>`).join("")}</div><div class="r" style="justify-content:flex-start"><button class="btn ghost sm" data-act="addMenu" data-c="">閉じる</button></div></div>`
+        :`<div class="r" style="justify-content:flex-start"><button class="btn ghost sm" data-act="addMenu" data-c="${esc(cat)}" ${dis}>＋ メニューを追加</button></div>`; })()}</div>`;
   const gyms=Object.entries(d.groups).filter(([c])=>c!=="gym"||!d.rest);
   $("#logBody").innerHTML=`<div class="box" style="display:grid;gap:10px"><div class="grp-h"><b class="num">${done} / ${all.length}</b><span class="hint">${d.fromLog?"記録済み":"未記録"}</span></div><div class="bar"><i style="width:${all.length?done/all.length*100:0}%"></i></div>
       <div><p class="lbl">利用した店舗</p><div class="chips">${locs.map(l=>`<button data-act="loc" data-v="${esc(l)}" aria-pressed="${d.location===l}" ${dis}>${esc(l)}</button>`).join("")}<button data-act="rest" aria-pressed="${d.rest}" ${dis}>休養日</button></div></div></div>
@@ -687,6 +700,10 @@ document.addEventListener("click",async e=>{
     case "goLog": { N.running=false; $("#modalRoot").innerHTML=""; try{ history.replaceState(null,"","#log"); }catch(_){ } showTab("log",b.dataset.d); break; }
     case "mark": if(!L.busy) mark(b.dataset.c,+b.dataset.i,b.dataset.s); break;
     case "bulk": if(!L.busy) bulk(b.dataset.c); break;
+    case "addMenu": L.adding=b.dataset.c||null; renderLog(); break;
+    case "addExtra": if(!L.busy) addExtra(b.dataset.c,b.dataset.id); break;
+    case "rmExtra": { if(L.busy) break; const t=L.day.groups[b.dataset.c][+b.dataset.i]; if(!t?.extra) break;
+      t.status="removed"; t.actual=null; t.editing=false; saveDay(); break; }
     case "saveActual": { const t=L.day.groups[b.dataset.c][+b.dataset.i];
       if(Object.keys(t.target).some(k=>typeof t.actual?.[k]!=="number"||!isFinite(t.actual[k])||t.actual[k]<0)){ toast("全ての欄を数値で入力してください"); break; }
       t.editing=false; t.status=Object.keys(t.target).every(k=>t.target[k]!==null&&t.actual[k]===t.target[k])?"done":"modified"; saveDay(); break; }

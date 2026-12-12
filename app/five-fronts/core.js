@@ -244,6 +244,7 @@
       var d = String(r.date); var st = String(r.status);
       if (STATUS.indexOf(st) < 0) return;
       by[d] = by[d] || { date: d, done: 0, total: 0, missed: 0, pending: 0 };
+      if (isExtra(r.task_id)) return; // 追加した種目は達成率に入れない（累計には入れる）
       if (st === 'pending') { by[d].pending++; return; }
       if (bool(r.rest) && r.category === 'gym') return;
       var t = { status: st, target: safeJson(r.target_json) || {}, actual: safeJson(r.actual_json) };
@@ -265,11 +266,50 @@
       if (r.status !== 'done' && r.status !== 'modified') return;
       var a = r.status === 'done' ? safeJson(r.target_json) : safeJson(r.actual_json); if (!a) return;
       ['words', 'listen', 'shadow', 'speak'].forEach(function (k) { if (typeof a[k] === 'number') sum[k] += a[k]; });
-      if ((r.task_id === 'cardio' || r.task_id === 'walk') && typeof a.minutes === 'number') sum.cardio += a.minutes;
+      var id = baseId(r.task_id);
+      if ((id === 'cardio' || id === 'walk') && typeof a.minutes === 'number') sum.cardio += a.minutes;
       if (r.category === 'gym' && Object.keys(a).some(function (k) { return a[k] > 0; })) gymDays[d] = 1;
     });
     sum.trainingDays = Object.keys(gymDays).length;
     return sum;
+  }
+  /* ---------- 追加メニュー（その日の予定にない種目） ---------- */
+  // Daily_Log.task_id を「+元の id」にする。同じ日に 2 回目以降は「+元の id#2」。削除は status を removed にする（行は消さない）
+  function isExtra(id) { return String(id || '').charAt(0) === '+'; }
+  function baseId(id) { return String(id || '').replace(/^\+/, '').replace(/#\d+$/, ''); }
+  function extraId(base, usedIds) {
+    var id = '+' + base, n = 1;
+    while (usedIds.indexOf(id) >= 0) { n++; id = '+' + base + '#' + n; }
+    return id;
+  }
+  /** Training_Menu から、あるカテゴリで選べる種目（task_id ごとに 1 つ。曜日の一覧つき。毎日の種目は除く） */
+  function extraChoices(menuRows, category) {
+    var by = {}, order = [];
+    menuRows.forEach(function (r) {
+      if (r.category !== category || +r.weekday < 0) return;
+      var id = String(r.task_id);
+      if (!by[id]) { by[id] = { id: id, name: String(r.name), target: safeJson(r.target_json) || {}, weekdays: [] }; order.push(id); }
+      if (by[id].weekdays.indexOf(+r.weekday) < 0) by[id].weekdays.push(+r.weekday);
+    });
+    return order.map(function (id) { by[id].weekdays.sort(); return by[id]; });
+  }
+  /**
+   * Daily_Log への書き込み計画。既存行は (date, task_id) で照合して上書き、新しい行は末尾に追加する。
+   * 行の位置が連続していなくてもよい。sheet は見出しを含む生の 2 次元配列、rows は書く行（A〜J）。
+   * 返り値 updates は連続する行ごとにまとめる: [{ start: 行番号(1始まり), values: [...] }]
+   */
+  function planLogWrites(sheet, date, rows) {
+    var pos = {};
+    sheet.forEach(function (r, i) { if (i > 0 && String(r[0]) === date && pos[String(r[1])] === undefined) pos[String(r[1])] = i + 1; });
+    var hits = [], appends = [];
+    rows.forEach(function (row) { var n = pos[String(row[1])]; if (n === undefined) appends.push(row); else { hits.push({ n: n, row: row }); delete pos[String(row[1])]; } });
+    hits.sort(function (a, b) { return a.n - b.n; });
+    var updates = [];
+    hits.forEach(function (h) {
+      var last = updates[updates.length - 1];
+      if (last && last.start + last.values.length === h.n) last.values.push(h.row); else updates.push({ start: h.n, values: [h.row] });
+    });
+    return { updates: updates, appends: appends, orphans: Object.keys(pos) };
   }
   function safeJson(s) { if (s === '' || s === null || s === undefined) return null; if (typeof s === 'object') return s; try { return JSON.parse(s); } catch (e) { return null; } }
 
@@ -326,7 +366,7 @@
     HEADERS: HEADERS, seedTrainingMenu: seedTrainingMenu, seedScheduleBlocks: seedScheduleBlocks, seedDurations: seedDurations,
     REGIONS: REGIONS, rowsToObjects: rowsToObjects, regionEnds: regionEnds, findTravel: findTravel, guessRegion: guessRegion,
     subtract: subtract, fit: fit, blocksForDay: blocksForDay, applyPlan: applyPlan, duration: duration, chainMinutes: chainMinutes,
-    placeHabits: placeHabits, recordDay: recordDay, closingDay: closingDay, shiftYmd: shiftYmd, meets: meets, dayStats: dayStats, rate: rate, totals: totals, safeJson: safeJson, hhmm: hhmm
+    placeHabits: placeHabits, recordDay: recordDay, closingDay: closingDay, shiftYmd: shiftYmd, meets: meets, dayStats: dayStats, rate: rate, totals: totals, isExtra: isExtra, baseId: baseId, extraId: extraId, extraChoices: extraChoices, planLogWrites: planLogWrites, safeJson: safeJson, hhmm: hhmm
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FF_CORE = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -128,3 +128,35 @@ test('初期シートの見出しは VIVANT の既存シートと同じ', () => 
   assert.deepEqual(C.HEADERS.Daily_Log, ['date', 'task_id', 'category', 'name', 'status', 'target_json', 'actual_json', 'location', 'rest', 'updated_at']);
   assert.equal(C.seedTrainingMenu().filter(r => r[0] === 5).length, 5);
 });
+
+test('追加メニュー: id の振り方・選択肢・集計', () => {
+  assert.equal(C.extraId('cardio', ['cardio']), '+cardio');
+  assert.equal(C.extraId('cardio', ['+cardio']), '+cardio#2');
+  assert.equal(C.extraId('cardio', ['+cardio', '+cardio#2']), '+cardio#3');
+  assert.equal(C.baseId('+cardio#2'), 'cardio');
+  assert.equal(C.isExtra('cardio'), false);
+  const menu = C.rowsToObjects([C.HEADERS.Training_Menu, ...C.seedTrainingMenu().map(r => r.map(String))]);
+  const ch = C.extraChoices(menu, 'gym');
+  assert.deepEqual(ch.find(c => c.id === 'cardio').weekdays, [2, 4, 6]);
+  assert.equal(ch.filter(c => c.id === 'plank').length, 1);
+  assert.equal(C.extraChoices(menu, 'english').length, 0); // 毎日の種目は追加の対象外
+  const log = C.rowsToObjects([C.HEADERS.Daily_Log,
+    ['2026-12-14', 'walk', 'gym', 'w', 'done', '{"minutes":20}', '{"minutes":20}', '', 'FALSE', ''],
+    ['2026-12-14', '+cardio', 'gym', 'c', 'done', '{"minutes":40}', '{"minutes":40}', '', 'FALSE', ''],
+    ['2026-12-14', '+leg', 'gym', 'l', 'pending', '{"reps":10}', '', '', 'FALSE', ''],
+    ['2026-12-14', '+push', 'gym', 'p', 'removed', '{"reps":10}', '', '', 'FALSE', '']]);
+  const st = C.dayStats(log)['2026-12-14'];
+  assert.deepEqual([st.done, st.total, st.pending], [1, 1, 0]); // 追加分は分母にも未記録にも入れない
+  assert.equal(C.totals(log).cardio, 60); // 累計には入れる
+});
+
+test('Daily_Log の書き込みは task_id で照合し、新しい行は末尾に足す', () => {
+  const sheet = [C.HEADERS.Daily_Log,
+    ['2026-12-14', 'walk'], ['2026-12-14', 'words'], ['2026-12-15', 'walk'], ['2026-12-14', '+cardio']];
+  const rows = [['2026-12-14', 'walk', 'gym'], ['2026-12-14', '+cardio', 'gym'], ['2026-12-14', '+leg', 'gym'], ['2026-12-14', 'words', 'english']];
+  const w = C.planLogWrites(sheet, '2026-12-14', rows);
+  assert.deepEqual(w.updates.map(u => [u.start, u.values.map(v => v[1])]), [[2, ['walk', 'words']], [5, ['+cardio']]]);
+  assert.deepEqual(w.appends.map(v => v[1]), ['+leg']);
+  assert.deepEqual(w.orphans, []);
+  assert.deepEqual(C.planLogWrites(sheet, '2026-12-16', rows).appends.length, 4);
+});
