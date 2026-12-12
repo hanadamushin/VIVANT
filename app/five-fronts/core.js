@@ -274,14 +274,17 @@
     return sum;
   }
   /* ---------- 追加メニュー（その日の予定にない種目） ---------- */
-  // Daily_Log.task_id を「+元の id」にする。同じ日に 2 回目以降は「+元の id#2」。削除は status を removed にする（行は消さない）
-  function isExtra(id) { return String(id || '').charAt(0) === '+'; }
-  function baseId(id) { return String(id || '').replace(/^\+/, '').replace(/#\d+$/, ''); }
+  // Daily_Log.task_id を「x_元の id」にする。同じ日に 2 回目以降は「x_元の id_2」。削除は status を removed にする（行は消さない）
+  // 先頭を記号（+ = - @）にしない: コネクタは USER_ENTERED で書くので、数式として解釈され #NAME? になる
+  function isExtra(id) { return /^x_/.test(String(id || '')); }
+  function baseId(id) { return String(id || '').replace(/^x_/, '').replace(/_\d+$/, ''); }
   function extraId(base, usedIds) {
-    var id = '+' + base, n = 1;
-    while (usedIds.indexOf(id) >= 0) { n++; id = '+' + base + '#' + n; }
+    var id = 'x_' + base, n = 1;
+    while (usedIds.indexOf(id) >= 0) { n++; id = 'x_' + base + '_' + n; }
     return id;
   }
+  /** スプレッドシートに書くと数式として解釈される文字列か */
+  function formulaLike(v) { return typeof v === 'string' && /^[=+\-@]/.test(v) && isNaN(Number(v)); }
   /** Training_Menu から、あるカテゴリで選べる種目（task_id ごとに 1 つ。曜日の一覧つき。毎日の種目は除く） */
   function extraChoices(menuRows, category) {
     var by = {}, order = [];
@@ -366,7 +369,7 @@
     HEADERS: HEADERS, seedTrainingMenu: seedTrainingMenu, seedScheduleBlocks: seedScheduleBlocks, seedDurations: seedDurations,
     REGIONS: REGIONS, rowsToObjects: rowsToObjects, regionEnds: regionEnds, findTravel: findTravel, guessRegion: guessRegion,
     subtract: subtract, fit: fit, blocksForDay: blocksForDay, applyPlan: applyPlan, duration: duration, chainMinutes: chainMinutes,
-    placeHabits: placeHabits, recordDay: recordDay, closingDay: closingDay, shiftYmd: shiftYmd, meets: meets, dayStats: dayStats, rate: rate, totals: totals, isExtra: isExtra, baseId: baseId, extraId: extraId, extraChoices: extraChoices, planLogWrites: planLogWrites, safeJson: safeJson, hhmm: hhmm
+    placeHabits: placeHabits, recordDay: recordDay, closingDay: closingDay, shiftYmd: shiftYmd, meets: meets, dayStats: dayStats, rate: rate, totals: totals, isExtra: isExtra, baseId: baseId, formulaLike: formulaLike, extraId: extraId, extraChoices: extraChoices, planLogWrites: planLogWrites, safeJson: safeJson, hhmm: hhmm
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FF_CORE = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

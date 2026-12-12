@@ -550,6 +550,7 @@ async function saveDay(){
     const cur=ix>0?(+days[ix][3]||0):0;
     if(cur!==d.revision) throw {message:"別の端末で更新されました。日付を開き直してください。"};
     const now=new Date().toISOString(); const rows=[];
+    const bad=Object.values(d.groups).flat().find(t=>C.formulaLike(t.id)); if(bad) throw {message:`種目 ${bad.name} の id がスプレッドシートで数式になる形です。保存を止めました。`};
     Object.entries(d.groups).forEach(([cat,ts])=>ts.forEach(t=>{
       let a=null; if(t.status==="done") a=t.target; if(t.status==="missed") a=Object.fromEntries(Object.keys(t.target).map(k=>[k,0])); if(t.status==="modified") a=t.actual;
       rows.push([d.date,t.id,cat,t.name,t.status,JSON.stringify(t.target),a===null?"":JSON.stringify(a),d.location,d.rest,now]); }));
@@ -708,7 +709,7 @@ document.addEventListener("click",async e=>{
       if(Object.keys(t.target).some(k=>typeof t.actual?.[k]!=="number"||!isFinite(t.actual[k])||t.actual[k]<0)){ toast("全ての欄を数値で入力してください"); break; }
       t.editing=false; t.status=Object.keys(t.target).every(k=>t.target[k]!==null&&t.actual[k]===t.target[k])?"done":"modified"; saveDay(); break; }
     case "setWeight": { const t=L.day.groups[b.dataset.c][+b.dataset.i]; const w=t.actual?.weight; if(!(w>0)){ toast("重量を入力してください"); break; }
-      await upsert("Goals",r=>r[0]===t.id,[t.id,w]); t.target.weight=w; toast("今後の目標重量にしました（記録済みの日は変わりません）"); renderLog(); break; }
+      const gid=C.baseId(t.id); await upsert("Goals",r=>r[0]===gid,[gid,w]); t.target.weight=w; toast("今後の目標重量にしました（記録済みの日は変わりません）"); renderLog(); break; }
     case "loc": L.day.location=L.day.location===b.dataset.v?"":b.dataset.v; saveDay(); break;
     case "rest": L.day.rest=!L.day.rest; saveDay(); break;
     case "saveFee": { const v=Math.round(+$("#fee").value); if(!(v>=0)){ toast("金額を入力してください"); break; }
