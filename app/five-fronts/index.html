@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Five Fronts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&family=Roboto+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap">
+<style>
+/* Layout: Material 3 風。上部アプリバー、下部に3タブ（予定・記録・設定）。予定タブの中央に拡張FAB「寝る」。 */
+:root{
+  --primary:#0b57d0; --on-primary:#ffffff; --primary-container:#d3e3fd; --on-primary-container:#041e49;
+  --surface:#f8fafd; --surface-1:#ffffff; --surface-2:#f0f4f9; --surface-3:#e9eef6;
+  --on-surface:#1f1f1f; --on-surface-var:#444746; --outline:#747775; --outline-var:#c4c7c5;
+  --error:#b3261e; --success:#146c2e; --warn:#8c5000; --scrim:rgba(0,0,0,.32);
+  --f-body:"Roboto","Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
+  --f-num:"Roboto Mono","Roboto",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --primary:#a8c7fa; --on-primary:#062e6f; --primary-container:#0842a0; --on-primary-container:#d3e3fd;
+  --surface:#131314; --surface-1:#1e1f20; --surface-2:#282a2c; --surface-3:#333537;
+  --on-surface:#e3e3e3; --on-surface-var:#c4c7c5; --outline:#8e918f; --outline-var:#444746;
+  --error:#f2b8b5; --success:#6dd58c; --warn:#ffb951; --scrim:rgba(0,0,0,.6); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --primary:#a8c7fa; --on-primary:#062e6f; --primary-container:#0842a0; --on-primary-container:#d3e3fd;
+  --surface:#131314; --surface-1:#1e1f20; --surface-2:#282a2c; --surface-3:#333537;
+  --on-surface:#e3e3e3; --on-surface-var:#c4c7c5; --outline:#8e918f; --outline-var:#444746;
+  --error:#f2b8b5; --success:#6dd58c; --warn:#ffb951; --scrim:rgba(0,0,0,.6); color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--surface)}
+body{margin:0;color:var(--on-surface);font-family:var(--f-body);font-size:14px;line-height:1.5;letter-spacing:.01em;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 112px}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.wrap{max-width:600px;margin:0 auto;display:grid;gap:24px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:64px;padding-block:8px}
+header h1{margin:0;font-size:22px;font-weight:400;line-height:28px}
+header span{color:var(--on-surface-var);font-size:14px}
+.sleep{position:relative;overflow:hidden;width:100%;border:0;border-radius:28px;background:var(--primary-container);color:var(--on-primary-container);
+  padding:28px 24px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;align-items:center;text-align:left;
+  box-shadow:0 1px 3px rgba(0,0,0,.15),0 4px 8px 3px rgba(0,0,0,.08);transition:box-shadow .2s}
+.sleep:hover{box-shadow:0 2px 3px rgba(0,0,0,.15),0 6px 10px 4px rgba(0,0,0,.1)}
+.sleep::after{content:"";position:absolute;inset:0;background:currentColor;opacity:0;transition:opacity .15s}
+.sleep:hover::after{opacity:.08} .sleep:active::after{opacity:.12}
+.sleep svg{grid-row:span 2;width:40px;height:40px;fill:currentColor}
+.sleep b{font-size:28px;font-weight:500;line-height:36px}
+.sleep span{font-size:14px;opacity:.85}
+.sleep:disabled{box-shadow:none;opacity:.5;cursor:default}
+h2{margin:0 0 8px 4px;font-size:14px;font-weight:500;color:var(--on-surface-var)}
+.box{background:var(--surface-1);border:1px solid var(--outline-var);border-radius:16px;padding:16px}
+.plan{display:grid;gap:2px}
+.pl{display:grid;grid-template-columns:100px 4px minmax(0,1fr);gap:12px;align-items:center;font-size:14px;padding:6px 0}
+.pl i{align-self:stretch;border-radius:2px;min-height:20px}
+.pl.ev{color:var(--on-surface-var)}
+.hint{font-size:12px;color:var(--on-surface-var);line-height:16px}
+.fronts{display:grid;margin:-8px -16px 0}
+.fr{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 16px;border:0;background:transparent;text-align:left;width:100%;position:relative;border-radius:0}
+.fr:hover{background:var(--surface-2)}
+.fr i{width:12px;height:12px;border-radius:50%}
+.fr .n{font-size:16px;line-height:24px}
+.fr .m,.fr .h{font-size:14px;color:var(--on-surface-var)}
+.btn{border:1px solid var(--outline);background:transparent;color:var(--primary);border-radius:20px;min-height:40px;padding:0 20px;font-size:14px;font-weight:500;position:relative;overflow:hidden}
+.btn::after{content:"";position:absolute;inset:0;background:currentColor;opacity:0;transition:opacity .15s}
+.btn:hover::after{opacity:.08}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.btn.tonal{background:var(--primary-container);border-color:transparent;color:var(--on-primary-container)}
+.btn.ghost{border-color:transparent;padding:0 12px}
+.btn.sm{min-height:36px;padding:0 14px;font-size:13px}
+.btn:disabled{opacity:.38;cursor:default}
+.btn:disabled::after{opacity:0}
+.over{color:var(--error)}
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:20;display:grid;place-items:center;padding:16px}
+.modal{background:var(--surface-3);border-radius:28px;width:min(560px,100%);max-height:90vh;overflow:auto;padding:24px;display:grid;gap:16px;box-shadow:0 2px 3px rgba(0,0,0,.2),0 6px 10px 4px rgba(0,0,0,.12)}
+.modal h3{margin:0;font-size:24px;font-weight:400;line-height:32px}
+.fld{position:relative;display:grid}
+.fld label{position:absolute;top:-8px;left:12px;padding:0 4px;font-size:12px;line-height:16px;color:var(--on-surface-var);background:var(--surface-3);z-index:1}
+.box .fld label{background:var(--surface-1)}
+.fld input,.fld textarea{border:1px solid var(--outline);background:transparent;border-radius:4px;padding:14px 16px;width:100%;font-size:16px}
+.fld input:focus,.fld textarea:focus{outline:none;border:2px solid var(--primary);padding:13px 15px}
+.fld:focus-within label{color:var(--primary)}
+.fld textarea{min-height:110px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
+.r{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:36px;min-width:64px;border:1px solid var(--outline);background:transparent;border-radius:8px;padding:0 12px;font-size:14px;color:var(--on-surface-var)}
+.chips button[aria-pressed="true"]{background:var(--primary-container);border-color:var(--primary-container);color:var(--on-primary-container);font-weight:500}
+.chips button[aria-pressed="true"]::before{content:"✓ "}
+.chips button.rec{border-color:var(--primary);border-width:2px}
+.wakes button{font-family:var(--f-num)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--outline);border-radius:20px;overflow:hidden}
+.seg button{min-height:40px;border:0;background:transparent;font-size:14px;font-weight:500;color:var(--on-surface)}
+.seg button+button{border-left:1px solid var(--outline)}
+.seg button[aria-checked="true"]{background:var(--primary-container);color:var(--on-primary-container)}
+.seg button[aria-checked="true"]::before{content:"✓ "}
+.lbl{font-size:12px;color:var(--on-surface-var);margin:0 0 6px}
+.steps{display:grid;gap:8px;font-size:14px}
+.steps .ok{color:var(--success)} .steps .ng{color:var(--error)} .steps .run{color:var(--primary)}
+.banner{padding:12px 16px;background:var(--surface-2);border-radius:12px;font-size:14px;color:var(--error)}
+.note{padding:10px 14px;background:var(--surface-2);border-radius:12px;font-size:13px;color:var(--on-surface-var)}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--on-surface);color:var(--surface);padding:14px 16px;border-radius:4px;font-size:14px;z-index:30;max-width:calc(100% - 32px);box-shadow:0 2px 3px rgba(0,0,0,.2),0 6px 10px 4px rgba(0,0,0,.12)}
+/* bottom navigation */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--surface-2);display:grid;grid-template-columns:repeat(3,1fr);
+  padding:8px max(8px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+nav.tabs button{border:0;background:transparent;display:grid;justify-items:center;gap:4px;padding:4px 0;font-size:12px;font-weight:500;color:var(--on-surface-var)}
+nav.tabs svg{width:24px;height:24px;fill:currentColor;padding:4px 20px;box-sizing:content-box;border-radius:16px}
+nav.tabs button[aria-current="page"]{color:var(--on-surface)}
+nav.tabs button[aria-current="page"] svg{background:var(--primary-container);color:var(--on-primary-container)}
+/* week strip */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.week button{border:1px solid var(--outline-var);background:var(--surface-1);border-radius:12px;padding:8px 2px;display:grid;gap:2px;justify-items:center;font-size:12px;color:var(--on-surface-var)}
+.week button b{font-size:13px;font-weight:500;color:var(--on-surface)}
+.week button span{font-size:12px;white-space:nowrap}
+.week button.set{border-color:var(--primary)}
+.week button.set span{color:var(--primary);font-weight:500}
+/* log */
+.dnav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
+.dnav b{text-align:center;font-size:18px;font-weight:400}
+.ibtn{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:var(--on-surface);font-size:20px}
+.ibtn:hover{background:var(--surface-2)}
+.grp{display:grid;gap:0}
+.grp-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.grp-h b{font-size:16px;font-weight:500}
+.task{border-top:1px solid var(--outline-var);padding:12px 0;display:grid;gap:8px}
+.task .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.task .desc{flex:1 1 160px}
+.task .desc small{display:block;color:var(--on-surface-var);font-size:13px}
+.xtag{display:inline-block;font-size:11px;font-weight:500;padding:1px 6px;border-radius:6px;background:var(--primary-container);color:var(--on-primary-container);vertical-align:middle}
+.addx{border-top:1px solid var(--outline-var);padding-top:12px;display:grid;gap:8px}
+.addx .chips small{color:var(--on-surface-var);font-size:12px;margin-left:4px}
+.st{display:flex;gap:6px}
+.st button{min-height:36px;border:1px solid var(--outline);background:transparent;border-radius:18px;padding:0 12px;font-size:13px;font-weight:500;color:var(--on-surface-var)}
+.st button.on-done{background:var(--success);border-color:var(--success);color:var(--surface)}
+.st button.on-mod{background:var(--warn);border-color:var(--warn);color:var(--surface)}
+.st button.on-miss{background:var(--on-surface-var);border-color:var(--on-surface-var);color:var(--surface)}
+.fields{display:flex;gap:10px;flex-wrap:wrap}
+.fields label{display:grid;gap:4px;font-size:12px;color:var(--on-surface-var)}
+.fields input{width:96px;border:1px solid var(--outline);border-radius:4px;padding:10px;background:transparent;font-size:16px}
+.bar{height:8px;background:var(--surface-3);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--success)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kpi{display:grid;gap:2px}
+.kpi b{font-size:22px;font-weight:400;font-family:var(--f-num)}
+.kpi span{font-size:12px;color:var(--on-surface-var)}
+.sum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:14px}
+.sum span:nth-child(even){font-family:var(--f-num);text-align:right}
+@media (max-width:480px){.two{grid-template-columns:1fr}.pl{grid-template-columns:88px 4px minmax(0,1fr)}.sleep{padding:24px 20px}.modal{padding:20px}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header><h1>Five Fronts</h1><span id="dateLbl"></span></header>
+  <div id="banner"></div>
+
+  <!-- 予定 -->
+  <div id="tab-plan" class="wrap" style="gap:24px">
+    <button class="sleep" id="sleepBtn" data-act="sleep" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.3 2a9.9 9.9 0 0 0-1.6 10.9A10 10 0 0 0 22 18.1 10 10 0 1 1 12.3 2z"/></svg><b>寝る</b><span id="sleepSub">準備中…</span></button>
+    <div class="hint" style="margin-top:-12px;padding:0 4px">週の仮組み（[暫定]）は毎週日曜 19:49 に自動で入ります。「寝る」はその日の拠点と起床時刻に合わせて、運動・英語の枠と前線の枠を[確定]にします。</div>
+    <section>
+      <h2>今週の拠点（タップで切り替え）</h2>
+      <div class="week" id="week"><span class="hint">読み込み中…</span></div>
+    </section>
+    <section>
+      <h2>直近の確定</h2>
+      <div class="box" id="last"><span class="hint">まだありません。寝る前に上のボタンを押すと、その日の空き時間に習慣と前線を割り振って Google カレンダーに「予定なし」で入れます。</span></div>
+    </section>
+  </div>
+
+  <!-- 記録 -->
+  <div id="tab-log" class="wrap" style="gap:16px" hidden>
+    <div class="dnav"><button class="ibtn" data-act="logPrev" aria-label="前の日">‹</button><b id="logDate"></b><button class="ibtn" data-act="logNext" aria-label="次の日">›</button></div>
+    <div class="hint" id="logDayHint" style="text-align:center;margin-top:-8px"></div>
+    <div id="logBody"><div class="box"><span class="hint">読み込み中…</span></div></div>
+  </div>
+
+  <!-- 設定 -->
+  <div id="tab-settings" class="wrap" style="gap:24px" hidden>
+    <section>
+      <h2>前線（プロジェクト型の Want）</h2>
+      <div class="box"><div class="fronts" id="fronts"><span class="hint">読み込み中…</span></div>
+        <div class="r" style="margin-top:8px"><button class="btn ghost" data-act="profile">本人の前提</button><button class="btn ghost" data-act="newFront">前線を追加</button></div></div>
+      <div class="hint" style="margin-top:6px" id="sumLbl"></div>
+    </section>
+    <section>
+      <h2>習慣（運動・英語）とスプレッドシート</h2>
+      <div class="box" id="habitSet"><span class="hint">読み込み中…</span></div>
+    </section>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="画面の切り替え">
+  <button data-tab="plan" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11z"/></svg>予定</button>
+  <button data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>記録</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>設定</button>
+</nav>
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script src="core.js"></script>
+<script>
+(() => {
+const C=window.FF_CORE;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const md=s=>{ const [,m,d]=s.split("-"); return `${+m}/${+d}`; };
+const WD=["日","月","火","水","木","金","土"];
+const isoLocal=d=>`${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+const hhmm=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
+const fmtMin=m=>{ m=Math.round(m||0); const h=Math.floor(m/60), r=m%60; return h?(r?`${h}h${r}m`:`${h}h`):`${r}m`; };
+const parseHM=x=>{ const m=String(x||"").match(/^(\d{1,2}):(\d{2})$/); return m?(+m[1])*60+(+m[2]):NaN; };
+const dayOf=s=>{ const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); };
+const addDays=(d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+function toast(t){ const r=$("#toastRoot"); r.innerHTML=`<div class="toast">${esc(t)}</div>`; clearTimeout(toast._t); toast._t=setTimeout(()=>r.innerHTML="",2800); }
+function weekStart(d){ const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
+function daysUntil(s){ if(!s) return null; const [y,m,d]=s.split("-").map(Number); const n=new Date(); return Math.round((new Date(y,m-1,d)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5); }
+
+const CAL="Google Calendar", SH="Google Sheets", DRV="Google Drive", BOOK="VIVANT LOG";
+const AUTO_MARK="Five Fronts 自動配分", LM_MARK="LifeManager自動配置";
+const PREP_MIN=45, BUF_MIN=15, BED_MIN=24*60+30;
+const HABIT_TAG={gym:"運動",english:"英語"}, CAT_LABEL={english:"英語",gym:"運動"};
+const UNITS={words:"語",listen:"問",shadow:"分",speak:"分",weight:"kg",reps:"回",sets:"セット",seconds:"秒",minutes:"分"};
+const S={db:null, mcp:null, sample:null, projects:[], profile:"", lastWake:null, last:null, cap:null, book:null, cfg:{}, tab:"plan", logDate:null, logPinned:false, closedDay:null};
+// 記録日は 0:00 ではなく「寝る」で切り替わる（core.js の recordDay）
+const recordDay=()=>C.recordDay(S.closedDay,new Date());
+const proj=id=>S.projects.find(p=>p.id===id);
+const projects=()=>S.projects.filter(p=>p.kind!=="habit");
+const habitFront=cat=>S.projects.find(p=>p.kind==="habit"&&p.habitCategory===cat);
+const CAL_ERR={needs_reauth:"Google の再接続が必要です。claude.ai の設定 → コネクタから再接続してください。",server_not_connected:"Google のコネクタが claude.ai に接続されていません。設定 → コネクタから追加してください。",not_granted:"コネクタへのアクセスが許可されていません。ページの権限から許可できます。",permission_denied:"コネクタへのアクセスが許可されていません。ページの権限から許可できます。"};
+const errText=e=>CAL_ERR[e?.code]||e?.message||e?.code||String(e);
+
+/* ---------- connector helpers ---------- */
+function payload(res){
+  let p=res?.payload; if(typeof p==="string"){ try{p=JSON.parse(p);}catch(e){p=null;} }
+  if(!p && Array.isArray(res?.content)){ try{ p=JSON.parse(res.content.find(c=>c.type==="text")?.text); }catch(e){} }
+  return p;
+}
+function parseEvents(res){ const p=payload(res); return (Array.isArray(p?.events)?p.events:Array.isArray(p)?p:[]).filter(e=>e.status!=="cancelled"); }
+async function listEvents(a,b){
+  try{ await S.mcp.invalidate(CAL,"list_events"); }catch(_){}
+  return parseEvents(await S.mcp.callTool(CAL,"list_events",{startTime:isoLocal(a),endTime:isoLocal(b),orderBy:"startTime",pageSize:250}));
+}
+async function sh(tool,args){ return payload(await S.mcp.callTool(SH,tool,args)); }
+
+/* ---------- Google Sheets（VIVANT LOG） ---------- */
+// スプレッドシートは名前で探す。ID はコードに書かず、見つけた ID を本人だけの DB にキャッシュする。
+async function findBook(){
+  if(S.book) return S.book;
+  const r=payload(await S.mcp.callTool(DRV,"search_files",{query:`title = '${BOOK}' and mimeType = 'application/vnd.google-apps.spreadsheet' and owner = 'me' and trashed = false`,excludeContentSnippets:true,pageSize:5}));
+  const f=r?.files||[];
+  if(f.length>1) throw {message:`「${BOOK}」が ${f.length} 件あります。1つにしてください。`};
+  if(!f.length) return null;
+  S.book=f[0].id; try{ await S.db.doc("settings/sheet").set({id:S.book}); }catch(_){}
+  return S.book;
+}
+const SHEET_CACHE={};
+async function readSheet(name,{fresh}={}){
+  if(!fresh && SHEET_CACHE[name] && Date.now()-SHEET_CACHE[name].at<60000) return SHEET_CACHE[name].rows;
+  const v=await sh("get_values",{spreadsheetId:S.book,range:`${name}!A1:Z`});
+  const values=v?.values||[]; const rows=C.rowsToObjects(values);
+  SHEET_CACHE[name]={at:Date.now(),rows,values}; return rows;
+}
+async function readRaw(name){ await readSheet(name,{fresh:true}); return SHEET_CACHE[name].values; }
+const colL=n=>String.fromCharCode(64+n);
+/** key 列が一致する行を上書き、なければ追記（書き手が自分だけのシートに使う） */
+async function upsert(name,match,row){
+  const vals=await readRaw(name); const i=vals.findIndex((r,j)=>j>0&&match(r));
+  if(i>0) await sh("update_values",{spreadsheetId:S.book,range:`${name}!A${i+1}:${colL(row.length)}${i+1}`,values:[row]});
+  else await sh("append_values",{spreadsheetId:S.book,range:`${name}!A1`,values:[row]});
+  delete SHEET_CACHE[name];
+}
+async function setupBook(){
+  const csv=[C.HEADERS.Training_Menu,...C.seedTrainingMenu()].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+  const f=payload(await S.mcp.callTool(DRV,"create_file",{title:BOOK,contentMimeType:"text/csv",textContent:csv}));
+  if(!f?.id) throw {message:"スプレッドシートを作れませんでした"};
+  S.book=f.id;
+  const meta=await sh("get_spreadsheet",{spreadsheetId:S.book,fields:["sheets.properties.sheetId","sheets.properties.title"]});
+  const first=(meta?.sheets||meta?.content?.sheets||[])[0]?.properties?.sheetId ?? 0;
+  const others=Object.keys(C.HEADERS).filter(n=>n!=="Training_Menu");
+  const res=await sh("update_spreadsheet",{spreadsheetId:S.book,requests:[
+    {updateSpreadsheetProperties:{properties:{timeZone:"Asia/Tokyo"},fields:"timeZone"}},
+    {updateSheetProperties:{properties:{sheetId:first,title:"Training_Menu",gridProperties:{frozenRowCount:1}},fields:"title,gridProperties.frozenRowCount"}},
+    ...others.map(t=>({addSheet:{properties:{title:t,gridProperties:{frozenRowCount:1}}}}))]});
+  const ids={}; (res?.replies||res?.content?.replies||[]).forEach(r=>{ if(r.addSheet) ids[r.addSheet.properties.title]=r.addSheet.properties.sheetId; });
+  // 日付の列は書式なしテキストにする（日付型への自動変換を防ぐ）
+  const textCols=["Daily_Log","Days","Assessments","AI_Review","Schedule_Plan","Plan_Days","Expenses"].filter(n=>ids[n]!==undefined)
+    .map(n=>({repeatCell:{range:{sheetId:ids[n],startColumnIndex:0,endColumnIndex:1},cell:{userEnteredFormat:{numberFormat:{type:"TEXT"}}},fields:"userEnteredFormat.numberFormat"}}));
+  if(textCols.length) await sh("update_spreadsheet",{spreadsheetId:S.book,requests:textCols});
+  const venues=(S.cfg.venues||[{region:"東京",label:"上野",gym:"chocoZAP 上野",shower:"シャワー"},{region:"愛知",label:"岡崎",gym:"chocoZAP 岡崎",shower:""}]).map(v=>[v.region,v.label||"",v.gym||"",v.shower||"",v.note||""]);
+  const seed={Goals:[["chest",""],["lat",""],["leg",""]],Schedule_Blocks:C.seedScheduleBlocks(),Schedule_Durations:C.seedDurations(),Venues:venues};
+  for(const n of others){ await sh("update_values",{spreadsheetId:S.book,range:`${n}!A1`,values:[C.HEADERS[n],...(seed[n]||[])]}); }
+  await S.db.doc("settings/sheet").set({id:S.book});
+  Object.keys(SHEET_CACHE).forEach(k=>delete SHEET_CACHE[k]);
+}
+
+/* ---------- calendar helpers ---------- */
+function evTimes(e){
+  if(e.start?.dateTime) return {s:new Date(e.start.dateTime), e:new Date(e.end?.dateTime||e.start.dateTime), allDay:false};
+  if(e.start?.date) return {allDay:true};
+  return null;
+}
+const isAuto=e=>{ const d=String(e.description||""); return d.includes(LM_MARK)||d.includes(AUTO_MARK); };
+const isDraft=e=>/^\s*\[暫定\]/.test(String(e.summary||""));
+const at=(day,min)=>new Date(day.getFullYear(),day.getMonth(),day.getDate(),0,min);
+const minOf=(day,d)=>Math.round((d-day)/6e4);
+function busyOf(day,events){
+  return events.filter(e=>!isAuto(e)).map(e=>({e,t:evTimes(e)})).filter(o=>o.t&&!o.t.allDay)
+    .map(o=>({title:o.e.summary||"（無題）",s:minOf(day,o.t.s),e:minOf(day,o.t.e)})).filter(b=>b.e>0&&b.s<BED_MIN+120).sort((a,b)=>a.s-b.s);
+}
+function windowsOf(day,events,wakeMin){
+  const busy=busyOf(day,events); const out=[]; let cur=wakeMin+PREP_MIN;
+  for(const b of busy){ const bs=b.s-BUF_MIN; if(bs-cur>=15) out.push([cur,Math.min(bs,BED_MIN)]); cur=Math.max(cur,b.e+BUF_MIN); if(cur>=BED_MIN) break; }
+  if(BED_MIN-cur>=15) out.push([cur,BED_MIN]);
+  return out.filter(([s,e])=>e-s>=15);
+}
+// 予定名の [タグ] から前線を読む。別名は前線ごとの aliases（DB）に持つ
+function frontOfSummary(s){
+  const tags=[...String(s||"").matchAll(/\[([^\]]+)\]/g)].map(m=>m[1]).filter(t=>t!=="暫定"&&t!=="確定");
+  for(const t of tags){ const p=S.projects.find(p=>p.short===t||p.name===t||(p.aliases||[]).includes(t)); if(p) return p.id; }
+  return null;
+}
+function draftsOf(day,events){
+  return events.filter(e=>isAuto(e)&&isDraft(e)).map(e=>({e,t:evTimes(e)})).filter(o=>o.t&&!o.t.allDay)
+    .map(o=>({s:minOf(day,o.t.s),e:minOf(day,o.t.e),title:String(o.e.summary||"").replace(/^\s*\[暫定\]/,""),front:frontOfSummary(o.e.summary)})).filter(b=>b.e>0&&b.s<BED_MIN+120).sort((a,b)=>a.s-b.s);
+}
+async function weekRemain(day){ // 対象日の週の目標 − その週の前日までに確定した自動配置（プロジェクト型のみ）
+  const ws=weekStart(day); const used={};
+  if(ws<day){ const evs=await listEvents(ws,day); for(const e of evs.filter(e=>isAuto(e)&&!isDraft(e))){ const f=frontOfSummary(e.summary); const t=evTimes(e); if(f&&t&&!t.allDay) used[f]=(used[f]||0)+(t.e-t.s)/6e4; } }
+  const daysLeft=7-((day.getDay()+6)%7);
+  return Object.fromEntries(projects().map(p=>{ const rem=Math.max(0,(+p.weeklyTarget||0)*60-(used[p.id]||0)); return [p.id,{remainMin:Math.round(rem),usedMin:Math.round(used[p.id]||0),perDayMin:Math.round(rem/daysLeft)}]; }));
+}
+
+/* ---------- planning（前線への配分。既存の処理） ---------- */
+function validate(plan,wins){
+  const out=[]; const bl=(plan?.blocks||[]).map(b=>({s:parseHM(b.start),e:parseHM(b.end),front:String(b.front||""),title:String(b.title||"作業枠").slice(0,40)}))
+    .filter(b=>proj(b.front)&&proj(b.front).kind!=="habit"&&b.e>b.s).sort((a,b)=>a.s-b.s);
+  for(const b of bl){ const w=wins.find(([ws,we])=>b.s<we&&b.e>ws); if(!w) continue;
+    const s=Math.max(b.s,w[0],out.length?out[out.length-1].e:0), e=Math.min(b.e,w[1]); if(e-s>=10) out.push({...b,s,e}); }
+  return out;
+}
+function fallback(wins,rem){
+  const r=Object.fromEntries(Object.entries(rem).map(([k,v])=>[k,v.perDayMin])); const out=[];
+  for(const [s0,e0] of wins){ let s=s0;
+    while(e0-s>=45){
+      const p=projects().filter(p=>!p.place).sort((a,b)=>(r[b.id]||0)-(r[a.id]||0))[0];
+      if(!p||!(r[p.id]>0)) break;
+      const use=Math.min(120,e0-s,Math.max(45,Math.ceil(r[p.id]/15)*15)); r[p.id]-=use;
+      out.push({start:hhmm(s),end:hhmm(s+use),front:p.id,title:"作業枠"}); s+=use+15; }
+  }
+  return {blocks:out,note:"AIを使えなかったため、今週の残りが多い前線から順に割り振りました。"};
+}
+async function decide(day,events,wake,pre){
+  const wins=pre.wins; const rem=await weekRemain(day);
+  if(!wins.length) return {blocks:[],note:"空き時間がありません。",rem};
+  if(S.sample){
+    const drafts=draftsOf(day,events).filter(b=>!b.front||proj(b.front)?.kind!=="habit");
+    const prompt=`あなたは本人のマネージャー。${ymd(day)}（${WD[day.getDay()]}）の予定を確定する。空き時間を前線に配分し、JSONだけを返す。
+
+起床予定 ${hhmm(wake)}。拠点 ${pre.region||"未指定"}。空き枠は準備・移動の余白と、先に置いた習慣の枠を除いた後の時間（24:00以降は 24:30 のように書く）。
+空き枠: ${wins.map(([s,e])=>`${hhmm(s)}-${hhmm(e)}`).join(", ")}
+既存の予定（「予定なし」設定でもすべて埋まっている時間として扱う）: ${busyOf(day,events).map(b=>`${hhmm(b.s)}-${hhmm(b.e)} ${b.title}`).join(" / ")||"なし"}
+先に置いた習慣の枠（動かさない）: ${pre.placed.map(b=>`${hhmm(b.s)}-${hhmm(b.e)} ${b.title}`).join(" / ")||"なし"}
+この日の暫定枠（日曜に週次で仮組みしたもの）: ${drafts.map(b=>`${hhmm(b.s)}-${hhmm(b.e)} ${b.title}${b.front?`(${b.front})`:""}`).join(" / ")||"なし"}
+
+確定の方針: 暫定枠を土台にし、空き枠に収まるものはそのまま残す。起床時刻・新しい予定・習慣の枠と重なるもの、その日の拠点に合わないものは、同じ日の空き枠に移すか外す。暫定枠が無い、または足りない場合は下のルールで補う。
+
+前線（id, 週目標, 今週すでに配分済み, 今週の残り, 残り日数で割った1日あたり, 期限, 場所, メモ）:
+${projects().map(p=>{ const r=rem[p.id]; const d=daysUntil(p.deadline); return `- ${p.id} ${p.name}: 週${p.weeklyTarget}h / 配分済み${fmtMin(r.usedMin)} / 残り${fmtMin(r.remainMin)} / 1日あたり${fmtMin(r.perDayMin)} / 期限 ${p.deadline?`${p.deadline}（あと${d}日）${p.deadlineLabel||""}`:"未設定"} / 場所 ${p.place||"制約なし"} / ${String(p.note||"").replace(/\s+/g," ").slice(0,200)}`; }).join("\n")}
+
+配分ルール:
+- ブロックは 15〜120 分。深い作業は 45 分以上。ブロック間は 10 分以上空ける。空きを全部埋めない（1日の合計は「1日あたり」の合計を大きく超えない）。
+- 昼食（12:00-14:00 の間で約60分）と夕食（18:00-21:00 の間で約60分）にあたる時間は空ける。
+- 場所の制約がある前線は、既存の予定からその場所にいると判断できる枠にだけ置く。判断できなければ置かない。
+- 期限が近い前線を優先。深い作業はまとまった枠に。
+- title は前線のメモから分かる重点作業（10字程度）。分からなければ「作業枠」。
+
+形式: {"blocks":[{"start":"HH:MM","end":"HH:MM","front":"前線id","title":"短い名前"}],"note":"配分の考え方を1-2文"}
+
+本人の前提:
+${S.profile}`;
+    try{ const plan=await S.sample.json(prompt,{cache:false}); if(Array.isArray(plan?.blocks)) return {blocks:validate(plan,wins),note:String(plan.note||""),rem}; }catch(e){}
+  }
+  const fb=fallback(wins,rem); return {blocks:validate(fb,wins),note:fb.note,rem};
+}
+
+/* ---------- 習慣（VIVANT LOG を読んで配置） ---------- */
+async function habitInputs(day){
+  if(!S.book) return null;
+  const [blocks,durations,plan,venues]=await Promise.all(["Schedule_Blocks","Schedule_Durations","Schedule_Plan","Venues"].map(n=>readSheet(n)));
+  const ap=C.applyPlan(C.blocksForDay(day.getDay(),blocks),plan,ymd(day));
+  return {blocks:ap.blocks,notes:ap.notes,durations,venues};
+}
+async function regionsFor(dates){
+  if(!S.book) return {};
+  const rows=await readSheet("Plan_Days");
+  const out={}; rows.forEach(r=>{ out[String(r.date)]=r; });
+  return Object.fromEntries(dates.map(d=>[d,out[d]||null]));
+}
+
+/* ---------- night flow ---------- */
+const N={day:null,wake:null,region:null,regionSource:"auto",running:false,pick:null};
+function targetDay(){ const n=new Date(); const d=new Date(n); d.setHours(0,0,0,0); if(n.getHours()>=5) d.setDate(d.getDate()+1); return d; }
+function closeModal(){ if(N.running){ toast("登録中です。終わるまでお待ちください"); return; } $("#modalRoot").innerHTML=""; }
+async function openSleep(){
+  const t0=new Date(); t0.setHours(0,0,0,0); const t1=addDays(t0,1);
+  const dayLbl=d=>`${md(ymd(d))}（${WD[d.getDay()]}）`;
+  $("#modalRoot").innerHTML=`<div class="scrim" data-act="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="slT">
+    <h3 id="slT">起床予定と拠点</h3>
+    <div class="seg" role="radiogroup" aria-label="登録する日">
+      <button role="radio" data-act="pickDay" data-d="0">今日 ${dayLbl(t0)}</button>
+      <button role="radio" data-act="pickDay" data-d="1">明日 ${dayLbl(t1)}</button>
+    </div>
+    <div><p class="lbl">拠点</p><div class="chips" id="regions">${C.REGIONS.map(r=>`<button data-act="region" data-r="${esc(r)}" aria-pressed="false">${esc(r)}</button>`).join("")}</div></div>
+    <div><p class="lbl" id="slFirst">予定を確認中…</p>
+    <div class="chips wakes" id="wakes">${Array.from({length:13},(_,i)=>7*60+i*30).map(m=>`<button data-act="wake" data-m="${m}" aria-pressed="false">${hhmm(m)}</button>`).join("")}</div></div>
+    <div class="fld"><label for="wakeOther">ほかの時刻</label><input id="wakeOther" type="time" step="900"></div>
+    <div id="slLog"></div>
+    <div class="r"><button class="btn ghost" data-act="close">やめる</button><button class="btn pri" id="slGo" data-act="go" disabled>おやすみ — 登録を始める</button></div>
+  </div></div>`;
+  N.pick=m=>{ N.wake=m; document.querySelectorAll("#wakes button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.m===m)); $("#slGo").disabled=false; };
+  N.pickRegion=(r,src)=>{ N.region=r; N.regionSource=src; document.querySelectorAll("#regions button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.r===r)); };
+  $("#wakeOther").addEventListener("change",e=>{ const m=parseHM(e.target.value); if(!isNaN(m)) N.pick(m); });
+  N.pick(parseHM(S.lastWake||"10:00"));
+  N.setDay=async off=>{
+    const day=off? t1 : t0; N.day=day; const seq=(N.seq=(N.seq||0)+1);
+    document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-checked",+b.dataset.d===off));
+    $("#slGo").textContent=`おやすみ — ${dayLbl(day)}を登録`;
+    $("#slFirst").textContent="予定を確認中…";
+    document.querySelectorAll("#wakes button").forEach(x=>x.classList.remove("rec"));
+    try{
+      const b=new Date(day); b.setDate(b.getDate()+1); b.setHours(3);
+      const busy=busyOf(day,await listEvents(day,b));
+      let reg=null, prev=null;
+      try{ const rs=await regionsFor([ymd(day),ymd(addDays(day,-1))]); reg=rs[ymd(day)]; prev=rs[ymd(addDays(day,-1))]; }catch(_){}
+      if(seq!==N.seq) return;
+      if(reg?.region) N.pickRegion(String(reg.region),"week"); else N.pickRegion(C.guessRegion(prev?.region||S.lastRegion||"",busy),"auto");
+      const first=busy.find(x=>x.s>=5*60);
+      if(first){ const rec=Math.max(6*60,Math.floor((first.s-75)/30)*30);
+        $("#slFirst").innerHTML=`起床（最初の予定 <b class="num">${hhmm(first.s)}</b> ${esc(first.title)} → <b class="num">${hhmm(rec)}</b> 以前を推奨）`;
+        document.querySelectorAll("#wakes button").forEach(x=>x.classList.toggle("rec",+x.dataset.m===rec));
+        if(N.wake>rec) N.pick(rec);
+      } else $("#slFirst").textContent=`起床（${dayLbl(day)}は固定の予定がありません）`;
+    }catch(e){ if(seq===N.seq) $("#slFirst").textContent="起床（予定を読めませんでした。登録時にもう一度読み込みます）"; }
+    // この操作で締める日の記録の残り
+    const closing=C.closingDay(ymd(day)); $("#slLog").innerHTML="";
+    if(S.book){ try{ const ld=await loadDay(closing); if(seq!==N.seq) return;
+      const ts=Object.entries(ld.groups).flatMap(([c,t])=>t.filter(x=>planned(x)&&!(ld.rest&&c==="gym")));
+      const pend=ts.filter(t=>t.status==="pending").length;
+      $("#slLog").innerHTML=pend?`<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>${md(closing)} の記録: 未記録 ${pend} / ${ts.length} 件。寝るを押すと記録日が ${md(ymd(day))} に切り替わります。</span><button class="btn sm" data-act="goLog" data-d="${closing}">先に記録する</button></div>`
+        :`<div class="note">${md(closing)} の記録は済んでいます。寝るを押すと記録日が ${md(ymd(day))} に切り替わります。</div>`;
+    }catch(_){ } }
+  };
+  N.setDay(targetDay().getTime()===t0.getTime()?0:1);
+}
+function planHTML(day,busy,blocks,note){
+  const rows=[...busy.map(b=>({...b,ev:true})),...blocks].sort((a,b)=>a.s-b.s);
+  const tot={}; for(const b of blocks) tot[b.front]=(tot[b.front]||0)+(b.e-b.s);
+  return `<div class="plan">${rows.map(r=>r.ev?`<div class="pl ev"><span class="num">${hhmm(r.s)}–${hhmm(r.e)}</span><i style="background:var(--outline-var)"></i><span>${esc(r.title)}</span></div>`
+    :`<div class="pl"><span class="num">${hhmm(r.s)}–${hhmm(r.e)}</span><i style="background:${esc(proj(r.front)?.color||"var(--outline)")}"></i><span><b>${esc(proj(r.front)?.short||HABIT_TAG[r.front]||r.front)}</b> ${esc(r.title)}</span></div>`).join("")||`<span class="hint">配分なし</span>`}</div>
+    <div class="hint" style="margin-top:8px">${esc(note||"")}${Object.keys(tot).length?` 合計: ${Object.entries(tot).map(([k,v])=>`${esc(proj(k)?.short||HABIT_TAG[k]||k)} ${fmtMin(v)}`).join(" / ")}`:""}</div>`;
+}
+async function run(){
+  if(N.running) return; N.running=true;
+  const day=N.day, region=N.region||"その他", steps=[]; let wake=N.wake; const mod=$("#modalRoot .modal");
+  const draw=(x="")=>{ mod.innerHTML=`<h3>${md(ymd(day))}（${WD[day.getDay()]}）· ${esc(region)} · 起床 ${hhmm(N.wake)}</h3><div class="steps">${steps.map(s=>`<div class="${s[0]}">${s[0]==="ok"?"✓":s[0]==="ng"?"✕":s[0]==="skip"?"–":"…"} ${esc(s[1])}</div>`).join("")}</div>${x}`; };
+  const step=t=>{ steps.push(["run",t]); draw(); return (st)=>{ steps[steps.length-1][0]=st||"ok"; draw(); }; };
+  try{
+    let d=step("就寝・起床予定・拠点を記録");
+    await S.db.doc("sleep/"+ymd(new Date(Date.now()-5*36e5))).set({sleptAt:Date.now(),wakePlan:`${ymd(day)}T${hhmm(wake)}`,target:ymd(day),region});
+    await S.db.doc("settings/night").set({lastWake:hhmm(wake),lastRegion:region,closedDay:C.closingDay(ymd(day)),closedAt:Date.now()});
+    S.closedDay=C.closingDay(ymd(day)); S.logPinned=false;
+    if(S.book){ try{ await upsert("Plan_Days",r=>String(r[0])===ymd(day),[ymd(day),region,N.regionSource==="auto"?"auto":"tap",hhmm(wake),new Date().toISOString()]); }catch(_){ } }
+    d();
+    d=step("予定を確認"); const b=new Date(day); b.setDate(b.getDate()+1); b.setHours(3); const events=await listEvents(day,b); d();
+    const now=new Date(); if(ymd(now)===ymd(day)){ const nm=now.getHours()*60+now.getMinutes(); if(wake<nm) wake=nm; }
+    let wins=windowsOf(day,events,wake), placed=[], hnotes=[];
+    d=step("運動・英語の枠を配置");
+    const hi=await habitInputs(day).catch(e=>{ hnotes.push("習慣の設定を読めなかった: "+errText(e)); return null; });
+    if(hi){ const r=C.placeHabits({wins,busy:busyOf(day,events),region,blocks:hi.blocks,durations:hi.durations,venues:hi.venues,bedMin:BED_MIN});
+      wins=r.wins; placed=r.placed; hnotes=hi.notes.concat(r.notes); d(); }
+    else { if(!S.book) hnotes.push("VIVANT LOG がないため習慣の枠は置かない（設定タブで作成できます）"); d("skip"); }
+    d=step("残りの空き時間を前線に配分"); const plan=await decide(day,events,wake,{wins,placed,region}); d();
+    const old=events.filter(e=>{ if(!isAuto(e)) return false; const t=evTimes(e); return t&&!t.allDay&&minOf(day,t.s)>=0&&minOf(day,t.s)<BED_MIN; });
+    if(old.length){ const nd=old.filter(isDraft).length; d=step(`この日の${nd?`暫定 ${nd} 件`:""}${nd&&old.length-nd?"・":""}${old.length-nd?`前回の確定 ${old.length-nd} 件`:""}を置き換え`); for(const e of old) await S.mcp.callTool(CAL,"delete_event",{eventId:e.id,notificationLevel:"NONE"}); d(); }
+    const habitBlocks=placed.map(x=>{ const f=habitFront(x.category); return {s:x.s,e:x.e,front:f?.id||x.category,title:x.title,habit:x}; });
+    const all=[...habitBlocks,...plan.blocks].sort((a,b)=>a.s-b.s);
+    let n=0; d=step(`カレンダーに登録 0/${all.length}`);
+    const appUrl=S.cfg.appUrl||"";
+    for(const x of all){ const p=proj(x.front); const tag=p?.short||HABIT_TAG[x.habit?.category]||p?.name||"";
+      const extra=x.habit?`\n${x.habit.detail?x.habit.detail+"\n":""}vivant: ${ymd(day)} ${x.habit.category}/${x.habit.blockId} tasks=${(x.habit.taskIds||[]).join(",")}${appUrl?`\n記録する: ${appUrl}#log-${ymd(day)}`:""}`:"";
+      await S.mcp.callTool(CAL,"create_event",{summary:`[確定][${tag}] ${x.title}`,startTime:isoLocal(at(day,x.s)),endTime:isoLocal(at(day,x.e)),availability:"AVAILABILITY_FREE",colorId:p?.colorId||undefined,description:`${LM_MARK}\n${AUTO_MARK} 確定 ${ymd(day)}${extra}\n${plan.note||""}`,useDefaultReminders:false,overrideReminders:[{method:"popup",minutes:5}]});
+      n++; steps[steps.length-1][1]=`カレンダーに登録 ${n}/${all.length}`; draw(); }
+    d();
+    const busy=busyOf(day,events).filter(x=>x.e>wake&&x.s<BED_MIN);
+    const note=[plan.note,...hnotes].filter(Boolean).join(" ");
+    const blocksForView=all.map(x=>({s:x.s,e:x.e,front:x.front,title:x.title}));
+    await S.db.doc("settings/lastPlan").set({day:ymd(day),wake:hhmm(N.wake),region,blocks:blocksForView,busy,note,at:Date.now()});
+    draw(planHTML(day,busy,blocksForView,note)+`<div class="r"><button class="btn pri" data-act="close">おやすみなさい</button></div>`);
+    renderWeek();
+  }catch(e){
+    if(steps.length) steps[steps.length-1][0]="ng";
+    draw(`<div class="banner">${esc(errText(e))} 登録済みの分は残ります。もう一度「寝る」を押すと作り直します。</div><div class="r"><button class="btn" data-act="close">閉じる</button></div>`);
+  }finally{ N.running=false; }
+}
+
+/* ---------- 今週の拠点 ---------- */
+async function renderWeek(){
+  const el=$("#week"); if(!S.book){ el.innerHTML=`<span class="hint">設定タブで VIVANT LOG を作ると、曜日ごとの拠点を先に決められます。</span>`; return; }
+  const t0=new Date(); t0.setHours(0,0,0,0); const days=Array.from({length:7},(_,i)=>addDays(t0,i));
+  try{
+    const rs=await regionsFor(days.map(ymd));
+    const short=r=>({"東京":"東京","愛知":"愛知","東京→愛知":"東→愛","愛知→東京":"愛→東","その他":"他"})[r]||"未定";
+    el.innerHTML=days.map(d=>{ const r=rs[ymd(d)]; return `<button data-act="weekRegion" data-d="${ymd(d)}" class="${r?"set":""}" aria-label="${md(ymd(d))} の拠点"><b>${WD[d.getDay()]}</b>${md(ymd(d))}<span>${esc(short(r?.region))}</span></button>`; }).join("");
+  }catch(e){ el.innerHTML=`<span class="hint">${esc(errText(e))}</span>`; }
+}
+async function cycleWeekRegion(date){
+  const rs=await regionsFor([date]); const cur=rs[date]?.region||"";
+  const order=["",...C.REGIONS]; const next=order[(order.indexOf(cur)+1)%order.length]||C.REGIONS[0];
+  await upsert("Plan_Days",r=>String(r[0])===date,[date,next,"week",rs[date]?.wake||"",new Date().toISOString()]);
+  renderWeek();
+}
+
+/* ---------- 記録（VIVANT LOG） ---------- */
+const L={day:null,busy:false,adding:null};
+const live=t=>t.status!=="removed", planned=t=>live(t)&&!t.extra;
+function describe(t){ return Object.entries(t).map(([k,v])=>(v===null?"未設定":v)+(UNITS[k]||"")).join(" × "); }
+function ready(t){ return Object.values(t.target).every(v=>typeof v==="number"&&isFinite(v)); }
+async function loadDay(date){
+  const [menu,goals,log,days]=await Promise.all(["Training_Menu","Goals","Daily_Log","Days"].map(n=>readSheet(n,{fresh:true})));
+  const weights={}; goals.forEach(g=>{ const w=parseFloat(g.weight_kg); if(w>0) weights[g.task_id]=w; });
+  const dow=dayOf(date).getDay();
+  const dr=days.find(r=>String(r.date)===date);
+  const day={date,location:dr?String(dr.location||""):"",rest:dr?String(dr.rest)==="TRUE":false,revision:dr?(+dr.revision||0):0,groups:{},weights,menu};
+  const rows=log.filter(r=>String(r.date)===date);
+  if(rows.length){ rows.forEach(r=>{ (day.groups[r.category]=day.groups[r.category]||[]).push({id:r.task_id,name:r.name,status:r.status||"pending",target:C.safeJson(r.target_json)||{},actual:C.safeJson(r.actual_json),extra:C.isExtra(r.task_id)}); }); day.fromLog=true; }
+  else menu.filter(r=>+r.weekday===-1||+r.weekday===dow).forEach(r=>{ const t=C.safeJson(r.target_json)||{}; if("weight" in t&&weights[r.task_id]!==undefined) t.weight=weights[r.task_id];
+    (day.groups[r.category]=day.groups[r.category]||[]).push({id:r.task_id,name:r.name,target:t,status:"pending",actual:null}); });
+  return day;
+}
+async function saveDay(){
+  const d=L.day; L.busy=true; renderLog();
+  try{
+    const days=await readRaw("Days"); const ix=days.findIndex((r,i)=>i>0&&String(r[0])===d.date);
+    const cur=ix>0?(+days[ix][3]||0):0;
+    if(cur!==d.revision) throw {message:"別の端末で更新されました。日付を開き直してください。"};
+    const now=new Date().toISOString(); const rows=[];
+    Object.entries(d.groups).forEach(([cat,ts])=>ts.forEach(t=>{
+      let a=null; if(t.status==="done") a=t.target; if(t.status==="missed") a=Object.fromEntries(Object.keys(t.target).map(k=>[k,0])); if(t.status==="modified") a=t.actual;
+      rows.push([d.date,t.id,cat,t.name,t.status,JSON.stringify(t.target),a===null?"":JSON.stringify(a),d.location,d.rest,now]); }));
+    // 既存の行は task_id で照合して上書きし、新しい行（追加した種目など）は末尾に足す。行は消さない
+    const w=C.planLogWrites(await readRaw("Daily_Log"),d.date,rows);
+    for(const u of w.updates) await sh("update_values",{spreadsheetId:S.book,range:`Daily_Log!A${u.start}:J${u.start+u.values.length-1}`,values:u.values});
+    if(w.appends.length) await sh("append_values",{spreadsheetId:S.book,range:"Daily_Log!A1",values:w.appends});
+    const row=[d.date,d.location,d.rest,cur+1];
+    if(ix>0) await sh("update_values",{spreadsheetId:S.book,range:`Days!A${ix+1}:D${ix+1}`,values:[row]}); else await sh("append_values",{spreadsheetId:S.book,range:"Days!A1",values:[row]});
+    d.revision=cur+1; d.fromLog=true; delete SHEET_CACHE.Daily_Log; delete SHEET_CACHE.Days; toast("保存しました");
+  }catch(e){ toast(errText(e)); }
+  finally{ L.busy=false; renderLog(); }
+}
+function mark(cat,i,st){
+  const t=L.day.groups[cat][i];
+  if(st==="modified"||(st==="done"&&!ready(t))){ t.status="modified"; t.actual={...t.target}; t.editing=true; renderLog(); return; }
+  t.status=st; t.actual=st==="done"?{...t.target}:st==="missed"?Object.fromEntries(Object.keys(t.target).map(k=>[k,0])):null; t.editing=false; saveDay();
+}
+function bulk(cat){ let need=false; L.day.groups[cat].filter(planned).forEach(t=>{ if(ready(t)){ t.status="done"; t.actual={...t.target}; } else { t.status="modified"; t.actual={...t.target}; t.editing=true; need=true; } });
+  if(need){ toast("重量が未設定の種目があります。入力して保存してください"); renderLog(); } else saveDay(); }
+function addExtra(cat,base){
+  const c=C.extraChoices(L.day.menu,cat).find(x=>x.id===base); if(!c) return;
+  const ts=L.day.groups[cat]=L.day.groups[cat]||[]; const t={...c.target};
+  if("weight" in t&&L.day.weights[base]!==undefined) t.weight=L.day.weights[base];
+  ts.push({id:C.extraId(base,ts.map(x=>x.id)),name:c.name,target:t,status:"pending",actual:null,extra:true}); L.adding=null; saveDay();
+}
+async function openLog(date){
+  S.logDate=date; $("#logDate").textContent=`${md(date)}（${WD[dayOf(date).getDay()]}）`;
+  const rd=recordDay();
+  $("#logDayHint").innerHTML=date===rd?`記録日（「寝る」を押すと次の日に切り替わります）`:`<button class="btn ghost sm" data-act="logToday">記録日（${md(rd)}）に戻る</button>`;
+  if(!S.book){ $("#logBody").innerHTML=`<div class="box"><span class="hint">記録には Google スプレッドシート「${BOOK}」を使います。設定タブで作成してください。</span></div>`; return; }
+  $("#logBody").innerHTML=`<div class="box"><span class="hint">読み込み中…</span></div>`;
+  try{ L.day=await loadDay(date); L.adding=null; renderLog(); renderStats(); }catch(e){ $("#logBody").innerHTML=`<div class="banner">${esc(errText(e))}</div>`; }
+}
+function renderLog(){
+  const d=L.day; if(!d) return; const dis=L.busy?"disabled":"";
+  const venues=(SHEET_CACHE.Venues?.rows||[]).map(v=>String(v.label)).filter(Boolean);
+  const locs=[...new Set([...venues,"その他"])];
+  const all=Object.entries(d.groups).flatMap(([c,ts])=>ts.filter(t=>planned(t)&&!(d.rest&&c==="gym")));
+  const done=all.filter(t=>C.meets(t)).length;
+  const grp=(cat,ts)=>`<div class="box grp"><div class="grp-h"><b>${esc(CAT_LABEL[cat]||cat)}</b><button class="btn tonal sm" data-act="bulk" data-c="${esc(cat)}" ${dis}>一括達成</button></div>
+    ${ts.map((t,i)=>!live(t)?"":`<div class="task"><div class="row"><div class="desc"><b>${esc(t.name)}${t.extra?` <span class="xtag">追加</span>`:""}</b><small>${esc(describe(t.target))}${t.status==="modified"&&t.actual&&!t.editing?` → 実績 ${esc(describe(t.actual))}`:""}</small></div>
+      <div class="st"><button class="${t.status==="done"?"on-done":""}" data-act="mark" data-c="${esc(cat)}" data-i="${i}" data-s="done" ${dis}>達成</button><button class="${t.status==="modified"?"on-mod":""}" data-act="mark" data-c="${esc(cat)}" data-i="${i}" data-s="modified" ${dis}>変更</button><button class="${t.status==="missed"?"on-miss":""}" data-act="mark" data-c="${esc(cat)}" data-i="${i}" data-s="missed" ${dis}>未実施</button></div></div>
+      ${(t.status!=="pending"&&!t.editing)||t.extra?`<div class="r" style="justify-content:flex-start">${t.status!=="pending"&&!t.editing?`<button class="btn ghost sm" data-act="mark" data-c="${esc(cat)}" data-i="${i}" data-s="pending" ${dis}>未記録に戻す</button>`:""}${t.extra?`<button class="btn ghost sm" data-act="rmExtra" data-c="${esc(cat)}" data-i="${i}" ${dis}>この追加を取り消す</button>`:""}</div>`:""}
+      ${t.editing?`<div class="fields">${Object.keys(t.target).map(k=>`<label>${esc(UNITS[k]||k)}<input type="number" inputmode="decimal" min="0" step="${k==="weight"?"0.5":"1"}" data-act="actual" data-c="${esc(cat)}" data-i="${i}" data-k="${esc(k)}" value="${t.actual?.[k]??""}"></label>`).join("")}</div>
+        <div class="r">${"weight" in t.target?`<button class="btn ghost sm" data-act="setWeight" data-c="${esc(cat)}" data-i="${i}" ${dis}>この重量を今後の目標に</button>`:""}<button class="btn pri sm" data-act="saveActual" data-c="${esc(cat)}" data-i="${i}" ${dis}>実績を保存</button></div>`:""}</div>`).join("")}
+    ${(()=>{ const ch=C.extraChoices(d.menu||[],cat); if(!ch.length) return "";
+      return L.adding===cat?`<div class="addx"><p class="lbl">追加する種目（その日の予定メニューとは別に記録します。達成率には入れず、累計には入れます）</p><div class="chips">${ch.map(c=>`<button data-act="addExtra" data-c="${esc(cat)}" data-id="${esc(c.id)}" ${dis}>${esc(c.name)} <small>${c.weekdays.map(w=>WD[w]).join("")}・${esc(describe(c.target))}</small></button>`).join("")}</div><div class="r" style="justify-content:flex-start"><button class="btn ghost sm" data-act="addMenu" data-c="">閉じる</button></div></div>`
+        :`<div class="r" style="justify-content:flex-start"><button class="btn ghost sm" data-act="addMenu" data-c="${esc(cat)}" ${dis}>＋ メニューを追加</button></div>`; })()}</div>`;
+  const gyms=Object.entries(d.groups).filter(([c])=>c!=="gym"||!d.rest);
+  $("#logBody").innerHTML=`<div class="box" style="display:grid;gap:10px"><div class="grp-h"><b class="num">${done} / ${all.length}</b><span class="hint">${d.fromLog?"記録済み":"未記録"}</span></div><div class="bar"><i style="width:${all.length?done/all.length*100:0}%"></i></div>
+      <div><p class="lbl">利用した店舗</p><div class="chips">${locs.map(l=>`<button data-act="loc" data-v="${esc(l)}" aria-pressed="${d.location===l}" ${dis}>${esc(l)}</button>`).join("")}<button data-act="rest" aria-pressed="${d.rest}" ${dis}>休養日</button></div></div></div>
+    ${gyms.map(([c,ts])=>grp(c,ts)).join("")}
+    ${d.rest?`<div class="note">休養日は運動を達成率に入れません。</div>`:""}
+    <div class="box" style="display:grid;gap:10px"><b>快活CLUB など（任意）</b><div class="r" style="justify-content:flex-start;align-items:end"><div class="fld" style="flex:1"><label for="fee">${md(d.date)} の利用料金（円）</label><input id="fee" type="number" inputmode="numeric" min="0" step="10" value="${esc(L.fee??"")}"></div><button class="btn sm" data-act="saveFee" ${dis}>保存</button></div></div>
+    <section><h2>ダッシュボード</h2><div class="box" id="stats"><span class="hint">集計中…</span></div></section>`;
+}
+async function renderStats(){
+  try{
+    const [log,days,exp]=await Promise.all(["Daily_Log","Days","Expenses"].map(n=>readSheet(n)));
+    const st=C.dayStats(log); const today=ymd(new Date()); const ws=ymd(weekStart(new Date()));
+    const ms=today.slice(0,8)+"01"; const r7=C.rate(st,ws,today), rM=C.rate(st,ms,today);
+    const tM=C.totals(log,ms,today), tA=C.totals(log);
+    const fee=exp.filter(e=>String(e.date).slice(0,7)===today.slice(0,7)).reduce((a,e)=>a+(+e.amount||0),0);
+    const restM=days.filter(r=>String(r.date)>=ms&&String(r.rest)==="TRUE").length;
+    const missM=Object.values(st).filter(x=>x.date>=ms&&x.missed>0).length;
+    L.fee=exp.find(e=>String(e.date)===S.logDate&&e.kind==="快活CLUB")?.amount??"";
+    const pct=r=>r.pct===null?"–":r.pct+"%";
+    $("#stats").innerHTML=`<div class="kpis"><div class="kpi"><b>${pct(r7)}</b><span>今週の達成率（記録した ${r7.days} 日）</span></div><div class="kpi"><b>${pct(rM)}</b><span>今月の達成率（${rM.days} 日）</span></div><div class="kpi"><b>${tM.trainingDays}</b><span>今月のトレーニング日数</span></div></div>
+      <div class="sum" style="margin-top:16px"><span>英単語（今月 / 累計）</span><span>${tM.words} / ${tA.words} 語</span><span>リスニング</span><span>${tM.listen} / ${tA.listen} 問</span><span>シャドーイング</span><span>${tM.shadow} / ${tA.shadow} 分</span><span>英会話</span><span>${tM.speak} / ${tA.speak} 分</span><span>有酸素・ウォーキング</span><span>${tM.cardio} / ${tA.cardio} 分</span><span>快活CLUB（今月）</span><span>${fee.toLocaleString()} 円</span><span>休養日・未実施のあった日（今月）</span><span>${restM} / ${missM} 日</span></div>
+      <p class="hint" style="margin-top:12px">達成率は記録した項目だけで計算します（未記録は分母に入れません）。</p>`;
+    const f=$("#fee"); if(f&&!f.value&&L.fee!=="") f.value=L.fee;
+  }catch(e){ const el=$("#stats"); if(el) el.innerHTML=`<span class="hint">${esc(errText(e))}</span>`; }
+}
+
+/* ---------- 設定 ---------- */
+function renderFronts(){
+  const plan=projects().reduce((a,p)=>a+(+p.weeklyTarget||0),0);
+  $("#fronts").innerHTML=S.projects.length? S.projects.map(p=>{ const d=daysUntil(p.deadline);
+    return `<button class="fr" data-act="edit" data-id="${esc(p.id)}"><i style="background:${esc(p.color)}"></i>
+      <span><span class="n">${esc(p.name)}</span><br><span class="m">${p.kind==="habit"?"習慣（記録タブ・スプレッドシートで管理）":p.deadline?`${esc(p.deadline)}（${d<0?`${-d}日超過`:`あと${d}日`}）${esc(p.deadlineLabel||"")}`:"期限未設定"}${p.place?` · ${esc(p.place)}`:""}</span></span>
+      <span class="h num">${p.kind==="habit"?"毎日":`週 ${(+p.weeklyTarget||0)}h`}</span></button>`; }).join("") : `<span class="hint">前線がありません。</span>`;
+  const cap=S.cap;
+  $("#sumLbl").innerHTML=S.projects.length? `プロジェクト型の週目標の合計 <b class="num ${cap&&plan>cap?"over":""}">${plan}h</b>${cap?` / 週に使える時間 ${cap}h${plan>cap?`（${plan-cap}h 超過）`:""}`:""}。習慣（運動・英語）はこの上限とは別に毎日置きます。` : "";
+}
+async function renderHabitSet(){
+  const el=$("#habitSet");
+  if(!S.mcp){ el.innerHTML=`<span class="hint">claude.ai で開くと設定できます。</span>`; return; }
+  if(!S.book){ el.innerHTML=`<div style="display:grid;gap:12px"><span>運動・英語のメニューと実績は Google スプレッドシート「${BOOK}」に保存します。まだありません。</span><span class="hint">作成すると、VIVANT と同じシート（Training_Menu・Goals・Daily_Log・Days・Assessments・AI_Review）と、予定と連携するためのシート（Schedule_Blocks・Schedule_Durations・Schedule_Plan・Plan_Days・Venues・Expenses）を作り、初期メニューを入れます。</span><div class="r" style="justify-content:flex-start"><button class="btn pri" data-act="setupBook">スプレッドシートを作成</button></div></div>`; return; }
+  try{
+    const [dur,goals]=await Promise.all([readSheet("Schedule_Durations"),readSheet("Goals")]);
+    const dv=(k,r)=>C.duration(dur,k,r,"");
+    el.innerHTML=`<div style="display:grid;gap:16px">
+      <div><p class="lbl">ジム以外にかかる時間（分）— 移動・シャワー／入浴の合計</p><div class="two">
+        <div class="fld"><label for="ovT">東京</label><input id="ovT" type="number" min="0" step="5" value="${esc(dv("gym_overhead","東京"))}"></div>
+        <div class="fld"><label for="ovA">愛知</label><input id="ovA" type="number" min="0" step="5" value="${esc(dv("gym_overhead","愛知"))}"></div>
+        <div class="fld"><label for="bathT">東京でシャワーだけの日</label><input id="bathT" type="number" min="0" step="5" value="${esc(dv("bath_only","東京"))}"></div></div></div>
+      <div><p class="lbl">標準重量（kg）— 記録タブの「この重量を今後の目標に」でも変えられます</p><div class="two">${goals.map(g=>`<div class="fld"><label for="w-${esc(g.task_id)}">${esc(g.task_id)}</label><input id="w-${esc(g.task_id)}" data-goal="${esc(g.task_id)}" type="number" min="0" step="0.5" value="${esc(g.weight_kg)}"></div>`).join("")}</div></div>
+      <div class="r"><button class="btn pri" data-act="saveHabitSet">保存</button></div>
+      <p class="hint">メニュー・曜日別の時間・休みや短縮の指定は、スプレッドシートの Training_Menu・Schedule_Blocks・Schedule_Plan で変えられます（ChatGPT からも変更できます）。<a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(S.book)}/edit" target="_blank" rel="noopener">スプレッドシートを開く</a></p></div>`;
+  }catch(e){ el.innerHTML=`<div class="banner">${esc(errText(e))}</div>`; }
+}
+function openFront(p){
+  const isNew=!p; p=p||{name:"",short:"",color:"#556b8a",weeklyTarget:2,deadline:"",deadlineLabel:"",place:"",note:""};
+  $("#modalRoot").innerHTML=`<div class="scrim" data-act="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="fT">
+    <h3 id="fT">${isNew?"前線を追加":esc(p.name)}</h3>
+    <div class="two"><div class="fld"><label for="fName">名前</label><input id="fName" value="${esc(p.name)}"></div><div class="fld"><label for="fShort">略称（予定名の [ ] に入る）</label><input id="fShort" value="${esc(p.short)}"></div></div>
+    <div class="two"><div class="fld"><label for="fWt">週の目標（h）</label><input id="fWt" type="number" min="0" step="0.5" value="${esc(p.weeklyTarget)}"></div><div class="fld"><label for="fDl">期限</label><input id="fDl" type="date" value="${esc(p.deadline||"")}"></div></div>
+    <div class="fld"><label for="fDlL">期限の中身</label><input id="fDlL" value="${esc(p.deadlineLabel||"")}"></div>
+    <div class="two"><div class="fld"><label for="fPl">場所の制約</label><input id="fPl" value="${esc(p.place||"")}" placeholder="例: 研究所のみ"></div><div class="fld"><label for="fCol">色</label><input id="fCol" type="color" value="${esc(p.color)}" style="height:36px;padding:2px"></div></div>
+    <div class="fld"><label for="fNote">いまの重点・成功の定義（配分と予定名に使う）</label><textarea id="fNote">${esc(p.note||"")}</textarea></div>
+    <div class="r"><button class="btn ghost" data-act="close">閉じる</button><button class="btn pri" data-act="saveFront" data-id="${esc(p.id||"")}">保存</button></div></div></div>`;
+}
+
+/* ---------- render / tabs ---------- */
+function render(){
+  const n=new Date(); $("#dateLbl").textContent=`${ymd(n)}（${WD[n.getDay()]}）`;
+  const tg=targetDay(); if(S.mcp&&S.db) $("#sleepSub").textContent=`拠点と起床予定を選び、${md(ymd(tg))}（${WD[tg.getDay()]}）の空き時間に習慣と前線を割り振って登録`;
+  renderFronts();
+  const Lp=S.last;
+  if(Lp?.blocks){ const day=dayOf(Lp.day);
+    $("#last").innerHTML=`<div class="hint" style="margin-bottom:8px">${md(Lp.day)}（${WD[day.getDay()]}）· ${esc(Lp.region||"拠点未指定")} · 起床 ${esc(Lp.wake)}</div>`+planHTML(day,Lp.busy||[],Lp.blocks,Lp.note); }
+}
+function showTab(t,date){
+  S.tab=t; ["plan","log","settings"].forEach(x=>{ $("#tab-"+x).hidden=x!==t; });
+  document.querySelectorAll("nav.tabs button").forEach(b=>{ if(b.dataset.tab===t) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
+  if(t==="log"&&S.mcp){ if(date) S.logPinned=true; openLog(date||(S.logPinned&&S.logDate)||recordDay()); }
+  if(t==="settings") renderHabitSet();
+  if(t==="plan") renderWeek();
+}
+function route(){ const h=location.hash.replace("#",""); const m=h.match(/^log-(\d{4}-\d{2}-\d{2})$/); if(m) showTab("log",m[1]); else if(["plan","log","settings"].includes(h)) showTab(h); }
+
+document.addEventListener("click",async e=>{
+  const tb=e.target.closest("nav.tabs button"); if(tb){ try{ history.replaceState(null,"","#"+tb.dataset.tab); }catch(_){ } showTab(tb.dataset.tab); return; }
+  const b=e.target.closest("[data-act]"); if(!b) return; const a=b.dataset.act;
+  if(a==="scrim"&&e.target!==b) return;
+  try{ switch(a){
+    case "sleep": openSleep(); break;
+    case "wake": N.pick?.(+b.dataset.m); break;
+    case "region": N.pickRegion?.(b.dataset.r,"tap"); break;
+    case "pickDay": N.setDay?.(+b.dataset.d); break;
+    case "go": run(); break;
+    case "close": case "scrim": closeModal(); break;
+    case "weekRegion": b.disabled=true; await cycleWeekRegion(b.dataset.d); break;
+    case "logPrev": S.logPinned=true; openLog(ymd(addDays(dayOf(S.logDate),-1))); break;
+    case "logNext": S.logPinned=true; openLog(ymd(addDays(dayOf(S.logDate),1))); break;
+    case "logToday": S.logPinned=false; openLog(recordDay()); break;
+    case "goLog": { N.running=false; $("#modalRoot").innerHTML=""; try{ history.replaceState(null,"","#log"); }catch(_){ } showTab("log",b.dataset.d); break; }
+    case "mark": if(!L.busy) mark(b.dataset.c,+b.dataset.i,b.dataset.s); break;
+    case "bulk": if(!L.busy) bulk(b.dataset.c); break;
+    case "addMenu": L.adding=b.dataset.c||null; renderLog(); break;
+    case "addExtra": if(!L.busy) addExtra(b.dataset.c,b.dataset.id); break;
+    case "rmExtra": { if(L.busy) break; const t=L.day.groups[b.dataset.c][+b.dataset.i]; if(!t?.extra) break;
+      t.status="removed"; t.actual=null; t.editing=false; saveDay(); break; }
+    case "saveActual": { const t=L.day.groups[b.dataset.c][+b.dataset.i];
+      if(Object.keys(t.target).some(k=>typeof t.actual?.[k]!=="number"||!isFinite(t.actual[k])||t.actual[k]<0)){ toast("全ての欄を数値で入力してください"); break; }
+      t.editing=false; t.status=Object.keys(t.target).every(k=>t.target[k]!==null&&t.actual[k]===t.target[k])?"done":"modified"; saveDay(); break; }
+    case "setWeight": { const t=L.day.groups[b.dataset.c][+b.dataset.i]; const w=t.actual?.weight; if(!(w>0)){ toast("重量を入力してください"); break; }
+      await upsert("Goals",r=>r[0]===t.id,[t.id,w]); t.target.weight=w; toast("今後の目標重量にしました（記録済みの日は変わりません）"); renderLog(); break; }
+    case "loc": L.day.location=L.day.location===b.dataset.v?"":b.dataset.v; saveDay(); break;
+    case "rest": L.day.rest=!L.day.rest; saveDay(); break;
+    case "saveFee": { const v=Math.round(+$("#fee").value); if(!(v>=0)){ toast("金額を入力してください"); break; }
+      await upsert("Expenses",r=>String(r[0])===L.day.date&&r[1]==="快活CLUB",[L.day.date,"快活CLUB",v,L.day.location||""]); toast("保存しました"); renderStats(); break; }
+    case "setupBook": b.disabled=true; b.textContent="作成中…"; await setupBook(); toast("スプレッドシートを作成しました"); renderHabitSet(); renderWeek(); break;
+    case "saveHabitSet": {
+      const dvals=await readRaw("Schedule_Durations");
+      const setD=async(k,r,v)=>{ if(v==="") return; await upsert("Schedule_Durations",x=>x[0]===k&&x[1]===r,[k,r,+v,(dvals.find(x=>x[0]===k&&x[1]===r)||[])[3]||""]); };
+      await setD("gym_overhead","東京",$("#ovT").value); await setD("gym_overhead","愛知",$("#ovA").value); await setD("bath_only","東京",$("#bathT").value);
+      for(const inp of document.querySelectorAll("[data-goal]")){ if(inp.value!=="") await upsert("Goals",r=>r[0]===inp.dataset.goal,[inp.dataset.goal,+inp.value]); }
+      toast("保存しました"); renderHabitSet(); break; }
+    case "edit": openFront(proj(b.dataset.id)); break;
+    case "newFront": openFront(null); break;
+    case "saveFront": {
+      const body={name:$("#fName").value.trim()||"無題",short:$("#fShort").value.trim()||$("#fName").value.trim().slice(0,6),color:$("#fCol").value,weeklyTarget:Math.max(0,parseFloat($("#fWt").value)||0),deadline:$("#fDl").value||null,deadlineLabel:$("#fDlL").value.trim(),place:$("#fPl").value.trim(),note:$("#fNote").value};
+      if(b.dataset.id) await S.db.doc("projects/"+b.dataset.id).update(body); else await S.db.collection("projects").doc().set({...body,order:S.projects.length,kind:"project"});
+      toast("保存しました"); closeModal(); break; }
+    case "profile":
+      $("#modalRoot").innerHTML=`<div class="scrim" data-act="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="pT"><h3 id="pT">本人の前提</h3>
+        <div class="fld"><label for="pText">配分のたびに読む前提（生活リズム・固定予定・制約）</label><textarea id="pText" style="min-height:220px">${esc(S.profile)}</textarea></div>
+        <div class="r"><button class="btn ghost" data-act="close">閉じる</button><button class="btn pri" data-act="saveProfile">保存</button></div></div></div>`; break;
+    case "saveProfile": await S.db.doc("settings/profile").set({text:$("#pText").value}); toast("保存しました"); closeModal(); break;
+  }}catch(err){ toast("できませんでした: "+errText(err)); b.disabled=false; }
+});
+document.addEventListener("input",e=>{ const x=e.target.closest("[data-act='actual']"); if(!x) return; const t=L.day.groups[x.dataset.c][+x.dataset.i]; t.actual=t.actual||{}; t.actual[x.dataset.k]=x.value===""?null:Number(x.value); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#modalRoot").innerHTML) closeModal(); });
+window.addEventListener("hashchange",route);
+
+/* ---------- boot ---------- */
+render();
+(async()=>{
+  const sub=t=>{ $("#sleepSub").textContent=t; };
+  if(!window.claude?.use){ sub("claude.ai で開くと使えます"); return; }
+  try{ const r=await fetch("config.json"); if(r.ok) S.cfg=await r.json(); }catch(_){}
+  const [db,mcp,smp]=await Promise.all([claude.use("db"),claude.use("mcp"),claude.use("sample")]);
+  S.sample=smp;
+  if(!db){ sub("claude.ai にサインインして開いてください"); return; }
+  if(!mcp){ sub("この表示では Google のコネクタに接続できません"); return; }
+  S.db=db; S.mcp=mcp; $("#sleepBtn").disabled=false; render();
+  const fail=e=>{ $("#banner").innerHTML=`<div class="banner">読み込みに失敗しました（${esc(e?.code||"")}）。ページを開き直してください。</div>`; };
+  const lt=setTimeout(()=>{ if(!S.projects.length) $("#banner").innerHTML=`<div class="banner">データにまだ届きません。通信状況を確認してください。</div>`; },10000);
+  db.collection("projects").onSnapshot(s=>{ S.projects=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order??99)-(b.order??99)); if(!s.metadata.fromCache){ clearTimeout(lt); $("#banner").innerHTML=""; } render(); },fail);
+  db.doc("settings/profile").onSnapshot(s=>{ S.profile=s.exists?String(s.data().text||""):""; },fail);
+  db.doc("settings/night").onSnapshot(s=>{ const v=s.exists?s.data():{}; S.lastWake=v.lastWake||null; S.lastRegion=v.lastRegion||null;
+    const prev=S.closedDay; S.closedDay=v.closedDay||null; if(prev!==S.closedDay&&S.tab==="log"&&!S.logPinned&&S.mcp) openLog(recordDay()); },fail);
+  db.doc("settings/budget").onSnapshot(s=>{ S.cap=s.exists?(+s.data().weeklyCapH||null):null; render(); },fail);
+  db.doc("settings/lastPlan").onSnapshot(s=>{ S.last=s.exists?s.data():null; render(); },fail);
+  try{ const sd=await db.doc("settings/sheet").get(); if(sd.exists&&sd.data().id) S.book=sd.data().id; if(!S.book) await findBook(); }catch(e){ $("#banner").innerHTML=`<div class="banner">${esc(errText(e))}</div>`; }
+  if(S.book) readSheet("Venues").catch(()=>{});
+  route(); if(!location.hash) showTab("plan");
+  setInterval(render,60000);
+})();
+})();
+</script>
+</body>
+</html>

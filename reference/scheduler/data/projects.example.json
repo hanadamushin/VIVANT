@@ -1,0 +1,23 @@
+{
+  "_comment": "Five Fronts の Artifact DB「projects/{id}」の例。本番の構造と同じ。値（週目標・メモ）は公開用に簡略化している。本番の値は Artifact DB にあり、ここへは同期しない。",
+  "projects": {
+    "projB":     { "order": 0, "name": "プロジェクトB", "short": "PJ-B", "color": "#5b4bb7", "weeklyTarget": 0,    "deadline": "2026-12-10", "deadlineLabel": "開始予定", "place": "", "note": "開始後の週目標は未定。決まるまで配分しない。" },
+    "projA":    { "order": 1, "name": "プロジェクトA", "short": "PJ-A", "color": "#11806a", "weeklyTarget": 20, "deadline": "2026-12-13", "deadlineLabel": "予選終了", "place": "", "note": "最優先。深い作業なので 45〜120 分のまとまった枠。" },
+    "work": { "order": 2, "name": "本業", "short": "本業", "color": "#b86e00", "weeklyTarget": 7,          "deadline": null, "deadlineLabel": "", "place": "", "note": "PJ-A 期間中は PJ-A を優先。" },
+    "research":      { "order": 3, "name": "研究", "short": "研究", "color": "#b33a3a", "weeklyTarget": 1,            "deadline": null, "deadlineLabel": "", "place": "", "note": "週 1 回 60 分。予定名は「自動解析の確認」。" },
+    "eiken":     { "order": 4, "name": "英語（英検準1級）", "short": "英語", "color": "#2a6fb0", "weeklyTarget": 3, "deadline": null, "deadlineLabel": "2027年度第2回で合格", "place": "", "note": "単語15分を毎日（移動中。移動がない日だけ枠を置く）、音読・シャドーイング25分を週3回、英作文30分を週1回、話す練習30分を週1回。予定名に内容と長さを入れる。" },
+    "reading":   { "order": 5, "name": "読書", "short": "読書", "color": "#8d6e63", "weeklyTarget": 1.75,          "deadline": "2026-12-31", "deadlineLabel": "1冊目読了", "place": "", "note": "新幹線の中と寝る前15分。" },
+    "gym":       { "order": 6, "name": "運動（chocoZAP）", "short": "運動", "color": "#c2185b", "weeklyTarget": 3,  "deadline": null, "deadlineLabel": "", "place": "", "note": "週3回、1回60分程度。その日の拠点に合う店で、予定名に店名を入れる。" },
+    "side":      { "order": 7, "name": "副業", "short": "副業", "color": "#5f6368", "weeklyTarget": 4,              "deadline": null, "deadlineLabel": "", "place": "", "note": "週3〜5時間。" }
+  },
+  "settings": {
+    "budget":   { "weeklyCapH": 30 },
+    "night":    { "lastWake": "10:00" },
+    "profile":  { "text": "（生活リズム・固定予定・制約を自由記述。本番の内容は個人情報のため公開しない）" },
+    "lastPlan": { "day": "YYYY-MM-DD", "wake": "HH:MM", "blocks": [{ "s": 600, "e": 720, "front": "projA", "title": "作業枠" }], "busy": [{ "title": "MTG", "s": 780, "e": 840 }], "note": "", "at": 0 }
+  },
+  "sleep": {
+    "YYYY-MM-DD": { "sleptAt": 0, "wakePlan": "YYYY-MM-DDTHH:MM", "target": "YYYY-MM-DD" }
+  },
+  "calendarColorId": { "projB": "3", "projA": "2", "work": "6", "research": "11", "eiken": "9", "reading": "5", "gym": "4", "side": "8" }
+}

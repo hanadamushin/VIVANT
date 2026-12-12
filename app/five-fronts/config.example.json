@@ -1,0 +1,8 @@
+{
+  "_comment": "config.json のひな形。config.json は個人の情報（店舗名・アプリの URL）を含むので Git に入れず、Artifact にだけ公開する。venues はスプレッドシートを初めて作るときに Venues シートの初期値になる（以後はシートが正）。",
+  "appUrl": "https://claude.ai/artifact/<あなたの Artifact の ID>",
+  "venues": [
+    { "region": "東京", "label": "店舗A", "gym": "ジムA", "shower": "シャワー施設A" },
+    { "region": "愛知", "label": "店舗B", "gym": "ジムB", "shower": "" }
+  ]
+}
