@@ -20,7 +20,7 @@
 
 | シート | 列 | 内容 |
 |---|---|---|
-| `Training_Menu` | weekday, category, task_id, name, target_json | メニュー。weekday は日曜 0〜土曜 6、毎日は -1。target_json のキーは words, listen, shadow, speak, weight, reps, sets, seconds, minutes。重量未設定は null |
+| `Training_Menu` | weekday, category, task_id, name, target_json | メニュー。weekday は日曜 0〜土曜 6、毎日は -1、**追加専用は 7**（曜日の予定に入らず、記録タブの「メニューを追加」だけで選べる）。target_json のキーは words, listen, shadow, speak, weight, reps, sets, seconds, minutes, km。有酸素マシンは時間と距離で別の行（例 `bike` と `bike_km`）にする。重量未設定は null |
 | `Goals` | task_id, weight_kg | 標準重量（目標） |
 | `Daily_Log` | date, task_id, category, name, status, target_json, actual_json, location, rest, updated_at | 実績。**その日の目標を target_json に一緒に保存**するので、後で目標を変えても過去の判定は変わらない |
 | `Days` | date, location, rest, revision | 日ごとの店舗・休養、楽観ロック用の版 |

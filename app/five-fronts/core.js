@@ -258,8 +258,9 @@
     return { done: d, total: t, days: days, pct: t ? Math.round(d / t * 100) : null };
   }
   /** 累計（実績 JSON の数値を合計）。英単語・リスニング問題数・シャドーイング分・英会話分・有酸素分・トレーニング日数 */
+  var CARDIO_IDS = ['cardio', 'walk', 'bike', 'run'];
   function totals(logRows, from, to) {
-    var sum = { words: 0, listen: 0, shadow: 0, speak: 0, cardio: 0, trainingDays: 0 };
+    var sum = { words: 0, listen: 0, shadow: 0, speak: 0, cardio: 0, km: 0, trainingDays: 0 };
     var gymDays = {};
     logRows.forEach(function (r) {
       var d = String(r.date); if (from && d < from) return; if (to && d > to) return;
@@ -267,7 +268,8 @@
       var a = r.status === 'done' ? safeJson(r.target_json) : safeJson(r.actual_json); if (!a) return;
       ['words', 'listen', 'shadow', 'speak'].forEach(function (k) { if (typeof a[k] === 'number') sum[k] += a[k]; });
       var id = baseId(r.task_id);
-      if ((id === 'cardio' || id === 'walk') && typeof a.minutes === 'number') sum.cardio += a.minutes;
+      if (r.category === 'gym' && CARDIO_IDS.indexOf(id) >= 0 && typeof a.minutes === 'number') sum.cardio += a.minutes;
+      if (r.category === 'gym' && typeof a.km === 'number') sum.km += a.km;
       if (r.category === 'gym' && Object.keys(a).some(function (k) { return a[k] > 0; })) gymDays[d] = 1;
     });
     sum.trainingDays = Object.keys(gymDays).length;
@@ -294,7 +296,9 @@
       if (!by[id]) { by[id] = { id: id, name: String(r.name), target: safeJson(r.target_json) || {}, weekdays: [] }; order.push(id); }
       if (by[id].weekdays.indexOf(+r.weekday) < 0) by[id].weekdays.push(+r.weekday);
     });
-    return order.map(function (id) { by[id].weekdays.sort(); return by[id]; });
+    // 曜日のある種目を先に、追加専用（weekday 7）を後に
+    return order.map(function (id) { by[id].weekdays.sort(); by[id].extraOnly = by[id].weekdays.length === 1 && by[id].weekdays[0] === EXTRA_WEEKDAY; return by[id]; })
+      .sort(function (a, b) { return (a.extraOnly ? 1 : 0) - (b.extraOnly ? 1 : 0); });
   }
   /**
    * Daily_Log への書き込み計画。既存行は (date, task_id) で照合して上書き、新しい行は末尾に追加する。
@@ -332,6 +336,17 @@
     Venues: ['region', 'label', 'gym', 'shower', 'note'],
     Expenses: ['date', 'kind', 'amount', 'note']
   };
+  // 曜日の予定には入らず、記録タブの「メニューを追加」だけで選べる種目は weekday を 7 にする
+  var EXTRA_WEEKDAY = 7;
+  // 有酸素マシンは時間（分）か距離（km）のどちらかで記録できるよう、2 行に分ける
+  var EXTRA_ONLY_MENU = [
+    ['shoulder', 'ショルダープレス', { weight: null, reps: 10, sets: 3 }],
+    ['dips', 'ディップス', { reps: 10, sets: 3 }],
+    ['bike', 'サイクリングマシン（時間）', { minutes: 30 }],
+    ['bike_km', 'サイクリングマシン（距離）', { km: 10 }],
+    ['run', 'ランニングマシン（時間）', { minutes: 20 }],
+    ['run_km', 'ランニングマシン（距離）', { km: 3 }]
+  ];
   function seedTrainingMenu() {
     var rows = [];
     function add(d, c, id, n, t) { rows.push([d, c, id, n, JSON.stringify(t)]); }
@@ -348,6 +363,7 @@
       [['cardio', '有酸素運動', { minutes: 60 }]]
     ];
     gym.forEach(function (ts, d) { ts.forEach(function (t) { add(d, 'gym', t[0], t[1], t[2]); }); });
+    EXTRA_ONLY_MENU.forEach(function (t) { add(EXTRA_WEEKDAY, 'gym', t[0], t[1], t[2]); });
     return rows;
   }
   function seedScheduleBlocks() {
@@ -366,7 +382,7 @@
   }
 
   var api = {
-    HEADERS: HEADERS, seedTrainingMenu: seedTrainingMenu, seedScheduleBlocks: seedScheduleBlocks, seedDurations: seedDurations,
+    HEADERS: HEADERS, seedTrainingMenu: seedTrainingMenu, EXTRA_WEEKDAY: EXTRA_WEEKDAY, EXTRA_ONLY_MENU: EXTRA_ONLY_MENU, seedScheduleBlocks: seedScheduleBlocks, seedDurations: seedDurations,
     REGIONS: REGIONS, rowsToObjects: rowsToObjects, regionEnds: regionEnds, findTravel: findTravel, guessRegion: guessRegion,
     subtract: subtract, fit: fit, blocksForDay: blocksForDay, applyPlan: applyPlan, duration: duration, chainMinutes: chainMinutes,
     placeHabits: placeHabits, recordDay: recordDay, closingDay: closingDay, shiftYmd: shiftYmd, meets: meets, dayStats: dayStats, rate: rate, totals: totals, isExtra: isExtra, baseId: baseId, formulaLike: formulaLike, extraId: extraId, extraChoices: extraChoices, planLogWrites: planLogWrites, safeJson: safeJson, hhmm: hhmm

@@ -164,3 +164,20 @@ test('Daily_Log の書き込みは task_id で照合し、新しい行は末尾�
   assert.deepEqual(w.orphans, []);
   assert.deepEqual(C.planLogWrites(sheet, '2026-12-16', rows).appends.length, 4);
 });
+
+test('追加専用の種目（weekday 7）は曜日の予定に入らず、追加の候補には出る', () => {
+  const menu = C.rowsToObjects([C.HEADERS.Training_Menu, ...C.seedTrainingMenu().map(r => r.map(String))]);
+  for (let d = 0; d < 7; d++) assert.equal(menu.filter(r => (+r.weekday === -1 || +r.weekday === d) && r.task_id === 'dips').length, 0);
+  const ch = C.extraChoices(menu, 'gym');
+  ['shoulder', 'dips', 'bike', 'bike_km', 'run', 'run_km'].forEach(id => assert.ok(ch.find(c => c.id === id && c.extraOnly), id));
+  assert.equal(ch[ch.length - 1].extraOnly, true);
+  assert.equal(ch[0].extraOnly, false);
+  assert.equal(C.baseId(C.extraId('bike_km', [])), 'bike_km');
+  assert.equal(C.baseId(C.extraId('bike_km', ['x_bike_km'])), 'bike_km');
+  const log = C.rowsToObjects([C.HEADERS.Daily_Log,
+    ['2026-12-14', 'x_bike', 'gym', 'b', 'modified', '{"minutes":30}', '{"minutes":25}', '', 'FALSE', ''],
+    ['2026-12-14', 'x_run_km', 'gym', 'r', 'done', '{"km":3}', '{"km":3}', '', 'FALSE', ''],
+    ['2026-12-14', 'x_bike_km', 'gym', 'b', 'modified', '{"km":10}', '{"km":12.5}', '', 'FALSE', '']]);
+  const tt = C.totals(log);
+  assert.deepEqual([tt.cardio, tt.km, tt.trainingDays], [25, 15.5, 1]);
+});
