@@ -21,7 +21,7 @@ const Storage = {
       erase: () => { delete files[n]; }
     };
   },
-  list: re => Object.keys(files).filter(n => re.test(n))
+  list: re => Object.keys(files).flatMap(n => [n + "\u0001", n + "\u0002"]).filter(n => re.test(n)) // chunk entries, as older firmware lists them
 };
 const ctx = {
   require: n => { assert.strictEqual(n, "Storage"); return Storage; },

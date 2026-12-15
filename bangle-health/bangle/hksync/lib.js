@@ -55,7 +55,16 @@ function flush() {
   out("n");
 }
 
-function logs() { return S.list(/^hksd\d{8}$/, { sf: true }).sort(); }
+// Names of the daily logs. Depending on firmware, StorageFiles are listed either by
+// name or as one entry per chunk (name + chunk number), so match the prefix and dedupe.
+function logs() {
+  var r = [];
+  S.list(/^hksd\d{8}/).forEach(function (n) {
+    n = n.substr(0, 12);
+    if (r.indexOf(n) < 0) r.push(n);
+  });
+  return r.sort();
+}
 
 function cleanup() {
   var min = fname(now() - KEEP_DAYS * 86400);
