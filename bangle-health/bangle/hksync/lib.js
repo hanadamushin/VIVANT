@@ -55,11 +55,12 @@ function flush() {
   out("n");
 }
 
-// Names of the daily logs. Depending on firmware, StorageFiles are listed either by
-// name or as one entry per chunk (name + chunk number), so match the prefix and dedupe.
+// Names of the daily logs. StorageFiles are listed as one entry per chunk (name + chunk
+// number), so cut to the 12-character name and dedupe. Keep the regex trivial: Espruino's
+// regex engine has no {n} quantifier.
 function logs() {
   var r = [];
-  S.list(/^hksd\d{8}/).forEach(function (n) {
+  S.list(/^hksd/).forEach(function (n) {
     n = n.substr(0, 12);
     if (r.indexOf(n) < 0) r.push(n);
   });
