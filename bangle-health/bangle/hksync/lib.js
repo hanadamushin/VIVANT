@@ -117,7 +117,7 @@ exports.today = function () {
   var t = now(), r = { steps: 0, dist: 0, kcal: 0 }, f = S.open(fname(t), "r"), l;
   while ((l = f.readLine()) !== undefined) {
     var a = l.split(",");
-    r.steps += +a[2]; r.dist += +a[3]; r.kcal += +a[4];
+    r.steps += parseInt(a[2]); r.dist += parseFloat(a[3]); r.kcal += parseFloat(a[4]); // a[4] ends with "\n", which unary + rejects on Espruino
   }
   var d = Bangle.getStepCount() - lastCount;
   if (d > 0) {
