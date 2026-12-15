@@ -74,7 +74,9 @@ function cleanup() {
 // Stream every record newer than `after` to the phone, a few lines per tick.
 function sync(after) {
   if (sy) return;
-  var min = fname(after - 86400);
+  // Skip days that are entirely older than `after`. (No date maths for small values:
+  // Espruino does not format dates before 1970 reliably.)
+  var min = after > 172800 ? fname(after - 86400) : "";
   var files = logs().filter(function (n) { return n >= min; });
   var f, n = 0;
   sy = setInterval(function () {

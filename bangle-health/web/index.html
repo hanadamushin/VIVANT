@@ -162,7 +162,8 @@ function pull(after) {
       }
     };
     arm();
-    send(`HK({t:"sync",after:${after}})`).catch(reject);
+    // Watches running the first release mishandle after=0 (date before 1970), so never send less than 2 days.
+    send(`HK({t:"sync",after:${Math.max(after, 172800)}})`).catch(reject);
   });
 }
 

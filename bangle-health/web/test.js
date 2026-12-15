@@ -107,7 +107,7 @@ console.log("core + Apps Script tests passed");
   assert.strictEqual(await page.locator("#days tr").count(), 2);
   assert.match(await page.textContent("#healthInfo"), /未記録: 2 時間分/);
   const sent = await page.evaluate(() => window.__sent);
-  assert(sent[0].startsWith('HK({t:"time"') && sent[1] === 'HK({t:"prof",h:170,w:65.0})' && sent[2] === 'HK({t:"sync",after:0})', sent.join(" | "));
+  assert(sent[0].startsWith('HK({t:"time"') && sent[1] === 'HK({t:"prof",h:170,w:65.0})' && sent[2] === 'HK({t:"sync",after:172800})', sent.join(" | "));
 
   // "copy" marks the hours as sent; the next sync re-reads from the last day and offers nothing twice
   await page.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; });
