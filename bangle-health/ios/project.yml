@@ -1,0 +1,33 @@
+# XcodeGen spec:  brew install xcodegen && xcodegen generate && open BangleHealth.xcodeproj
+name: BangleHealth
+options:
+  bundleIdPrefix: com.example   # change to your own prefix
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  BangleHealth:
+    type: application
+    platform: iOS
+    sources: [BangleHealth]
+    info:
+      path: BangleHealth/Info.plist
+      properties:
+        CFBundleDisplayName: BangleHealth
+        UILaunchScreen: {}
+        UIBackgroundModes: [bluetooth-central]
+        NSBluetoothAlwaysUsageDescription: Bangle.jsから歩数・距離・消費カロリーを受信するためにBluetoothを使用します。
+        NSHealthUpdateUsageDescription: Bangle.jsで計測した歩数・歩行距離・消費カロリーをヘルスケアに保存します。
+        NSHealthShareUsageDescription: 距離と消費カロリーの推定に使う身長と体重をヘルスケアから読み取ります。
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    entitlements:
+      path: BangleHealth/BangleHealth.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""    # set your team in Xcode (Signing & Capabilities)
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"

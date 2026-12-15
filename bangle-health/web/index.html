@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bangle 同期</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#16181d; --sub:#667085; --line:#e4e7ec; --accent:#e0245e; --ok:#12805c; --err:#b42318; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1115; --card:#191c22; --ink:#f2f4f7; --sub:#98a2b3; --line:#2a2f38; --accent:#ff4d7d; --ok:#3ccf91; --err:#ff7a70; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:22px; margin:4px 0 16px; }
+  h2 { font-size:13px; font-weight:600; color:var(--sub); margin:0 0 10px; letter-spacing:.04em; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  button { font:inherit; font-weight:600; border:0; border-radius:10px; padding:12px 16px; width:100%; background:var(--accent); color:#fff; }
+  button.secondary { background:transparent; color:var(--accent); border:1px solid var(--line); }
+  button:disabled { opacity:.45; }
+  button + button { margin-top:8px; }
+  #status { margin:12px 0 0; color:var(--sub); font-size:14px; min-height:21px; }
+  #status.ok { color:var(--ok); } #status.err { color:var(--err); }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:14px; }
+  th, td { text-align:right; padding:6px 4px; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--sub); font-weight:500; font-size:12px; }
+  tr:last-child td { border-bottom:0; }
+  label { display:block; font-size:13px; color:var(--sub); margin:10px 0 4px; }
+  input { font:inherit; width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  .row { display:flex; gap:10px; } .row > div { flex:1; }
+  .note { font-size:13px; color:var(--sub); margin:8px 0 0; }
+  details summary { font-weight:600; cursor:pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bangle 同期</h1>
+
+  <section>
+    <h2>時計から取り込む</h2>
+    <button id="sync">Bangle.js と同期</button>
+    <p id="status"></p>
+  </section>
+
+  <section id="daysBox" hidden>
+    <h2>日ごとの集計(Five Fronts に送信)</h2>
+    <table>
+      <thead><tr><th>日付</th><th>歩数</th><th>km</th><th>kcal</th><th>歩行 分</th></tr></thead>
+      <tbody id="days"></tbody>
+    </table>
+    <p class="note" id="sheetStatus"></p>
+  </section>
+
+  <section id="healthBox" hidden>
+    <h2>ヘルスケアに記録</h2>
+    <p class="note" id="healthInfo" style="margin:0 0 10px"></p>
+    <button id="health">ショートカットで記録する</button>
+    <button id="copy" class="secondary">データをコピー</button>
+  </section>
+
+  <section id="undoBox" hidden>
+    <p class="note" id="undoInfo" style="margin:0 0 10px"></p>
+    <button id="undo" class="secondary">記録されていなかった(送り直す)</button>
+  </section>
+
+  <section>
+    <details>
+      <summary>設定</summary>
+      <div class="row">
+        <div><label for="height">身長 cm</label><input id="height" type="number" inputmode="numeric" min="100" max="220"></div>
+        <div><label for="weight">体重 kg</label><input id="weight" type="number" inputmode="decimal" min="30" max="200" step="0.1"></div>
+      </div>
+      <label for="gasUrl">Five Fronts 受け口の URL(Apps Script)</label>
+      <input id="gasUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec">
+      <label for="token">合言葉(TOKEN)</label>
+      <input id="token" type="password" autocomplete="off">
+      <label for="shortcut">ショートカットの名前</label>
+      <input id="shortcut" type="text">
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px">
+        <input id="auto" type="checkbox" style="width:auto"> 同期後そのままヘルスケアにも記録する
+      </label>
+      <p class="note">設定はこのブラウザの中だけに保存されます。</p>
+      <button id="reset" class="secondary" style="margin-top:12px">取り込み位置をリセット</button>
+      <p class="note">リセット後にヘルスケアへ記録し直すと、同じ時間帯が二重に入ります。</p>
+    </details>
+  </section>
+</main>
+
+<script src="core.js"></script>
+<script>
+"use strict";
+const NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const $ = id => document.getElementById(id);
+const store = {
+  get: (k, d) => { const v = localStorage.getItem("hk." + k); return v === null ? d : v; },
+  set: (k, v) => localStorage.setItem("hk." + k, v)
+};
+
+// ---- settings
+const fields = { height: "170", weight: "65", gasUrl: "", token: "", shortcut: "BangleHealth" };
+for (const [k, d] of Object.entries(fields)) {
+  $(k).value = store.get(k, d);
+  $(k).addEventListener("change", () => store.set(k, $(k).value.trim()));
+}
+$("auto").checked = store.get("auto", "1") === "1";
+$("auto").addEventListener("change", () => store.set("auto", $("auto").checked ? "1" : "0"));
+$("reset").addEventListener("click", () => {
+  localStorage.removeItem("hk.dayCursor");
+  localStorage.removeItem("hk.healthTs");
+  setStatus("取り込み位置をリセットしました。", "ok");
+});
+
+function setStatus(text, cls) { $("status").textContent = text; $("status").className = cls || ""; }
+
+// ---- Bluetooth (Nordic UART)
+let device, tx, onLine = () => {}, rxBuf = "";
+const decoder = new TextDecoder();
+
+async function connect() {
+  if (!navigator.bluetooth) throw new Error("このブラウザは Web Bluetooth に対応していません。iPhone では Bluefy で開いてください。");
+  if (device && device.gatt.connected && tx) return;
+  device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "Bangle" }], optionalServices: [NUS] });
+  const server = await device.gatt.connect();
+  const svc = await server.getPrimaryService(NUS);
+  tx = await svc.getCharacteristic(NUS_TX);
+  const rx = await svc.getCharacteristic(NUS_RX);
+  rx.addEventListener("characteristicvaluechanged", e => {
+    rxBuf += decoder.decode(e.target.value, { stream: true });
+    let i;
+    while ((i = rxBuf.indexOf("\n")) >= 0) {
+      const line = rxBuf.slice(0, i).trim();
+      rxBuf = rxBuf.slice(i + 1);
+      if (line) onLine(line);
+    }
+    if (rxBuf.length > 4096) rxBuf = "";
+  });
+  await rx.startNotifications();
+}
+
+async function send(js) {
+  const data = new TextEncoder().encode("\x10" + js + "\n");
+  for (let i = 0; i < data.length; i += 20) await tx.writeValue(data.slice(i, i + 20));
+}
+
+// Ask the watch for every record newer than `after`; resolves when HK:e arrives.
+function pull(after) {
+  return new Promise((resolve, reject) => {
+    const recs = [];
+    let timer;
+    const arm = () => { clearTimeout(timer); timer = setTimeout(() => { onLine = () => {}; reject(new Error("時計からの応答が途切れました。")); }, 20000); };
+    onLine = line => {
+      const m = HKCore.parseLine(line);
+      if (!m) return;
+      if (m.type === "r") { recs.push(m.rec); arm(); setStatus(`受信中… ${recs.length} 件`); }
+      if (m.type === "e") {
+        clearTimeout(timer); onLine = () => {};
+        if (m.count !== recs.length) reject(new Error("受信データが欠けました。もう一度同期してください。"));
+        else resolve(recs);
+      }
+    };
+    arm();
+    send(`HK({t:"sync",after:${after}})`).catch(reject);
+  });
+}
+
+// ---- Five Fronts (Apps Script web app)
+async function postDays(days) {
+  const url = store.get("gasUrl", ""), token = store.get("token", "");
+  if (!url || !token) return "Five Fronts の URL と合言葉が未設定のため、送信していません。";
+  const res = await fetch(url, { method: "POST", body: JSON.stringify({ token, source: "bangle", rows: days }) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error || "書き込みに失敗しました");
+  return `Five Fronts に ${out.written} 日分を書き込みました。`;
+}
+
+// ---- main flow
+let pending = [], lastSent = null;
+
+function render(days) {
+  $("days").replaceChildren(...days.slice().reverse().map(d => {
+    const tr = document.createElement("tr");
+    for (const v of [d.date.slice(5), d.steps.toLocaleString(), d.distance_km.toFixed(2), Math.round(d.active_kcal), d.walk_minutes]) {
+      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    }
+    return tr;
+  }));
+  $("daysBox").hidden = days.length === 0;
+}
+
+function renderHealth() {
+  $("healthBox").hidden = pending.length === 0;
+  if (pending.length) {
+    const steps = pending.reduce((a, h) => a + h.steps, 0);
+    $("healthInfo").textContent = `未記録: ${pending.length} 時間分(${steps.toLocaleString()} 歩)。${pending[0].label} 〜 ${pending[pending.length - 1].label}`;
+  }
+}
+
+$("sync").addEventListener("click", async () => {
+  $("sync").disabled = true;
+  try {
+    setStatus("接続中…");
+    await connect();
+    const now = Math.floor(Date.now() / 1000);
+    await send(`HK({t:"time",ts:${now},tz:${-new Date().getTimezoneOffset() / 60}})`);
+    const h = parseFloat($("height").value), w = parseFloat($("weight").value);
+    if (h > 50 && w > 10) await send(`HK({t:"prof",h:${Math.round(h)},w:${w.toFixed(1)}})`);
+
+    // Re-read from the start of the last synced day so that day's totals are complete.
+    const healthTs = +store.get("healthTs", "0");
+    const cursor = store.get("dayCursor", "");
+    // Always start on a day boundary: a partly read day would overwrite its total with less.
+    let after = cursor ? HKCore.midnight(cursor) - 1 : 0;
+    // Also go back far enough to cover hours not yet sent to Health (everything, if none were sent).
+    if (after) after = healthTs ? Math.min(after, HKCore.midnight(HKCore.dateKey(new Date(healthTs * 1000))) - 1) : 0;
+    const recs = await pull(after);
+    const agg = HKCore.aggregate(recs);
+    render(agg.days);
+    if (agg.days.length) store.set("dayCursor", agg.days[agg.days.length - 1].date);
+
+    pending = HKCore.pendingHours(agg.hours, healthTs, Math.floor(Date.now() / 1000));
+    renderHealth();
+    setStatus(`${recs.length} 件を取り込みました。`, "ok");
+    const autoHealth = pending.length > 0 && $("auto").checked;
+
+    if (agg.days.length) {
+      $("sheetStatus").textContent = "Five Fronts に送信中…";
+      try { $("sheetStatus").textContent = await postDays(agg.days); }
+      catch (e) { $("sheetStatus").textContent = "Five Fronts への送信に失敗: " + e.message; }
+    }
+    if (autoHealth) openShortcut();
+  } catch (e) {
+    setStatus(e.name === "NotFoundError" ? "時計が選択されませんでした。" : e.message, "err");
+  } finally {
+    $("sync").disabled = false;
+  }
+});
+
+// Hours are marked as sent optimistically; "undo" puts the last batch back.
+function markSent() {
+  if (!pending.length) return;
+  lastSent = { prevTs: store.get("healthTs", "0"), hours: pending };
+  store.set("healthTs", String(pending[pending.length - 1].ts));
+  $("undoInfo").textContent = `${pending.length} 時間分をヘルスケア用に送りました。`;
+  $("undoBox").hidden = false;
+  pending = [];
+  renderHealth();
+}
+
+function openShortcut() {
+  if (!pending.length) return;
+  const name = store.get("shortcut", "BangleHealth");
+  const url = `shortcuts://run-shortcut?name=${encodeURIComponent(name)}&input=text&text=${encodeURIComponent(HKCore.healthText(pending))}`;
+  markSent();
+  location.href = url;
+}
+
+$("health").addEventListener("click", openShortcut);
+
+$("undo").addEventListener("click", () => {
+  if (!lastSent) return;
+  store.set("healthTs", lastSent.prevTs);
+  pending = lastSent.hours;
+  lastSent = null;
+  $("undoBox").hidden = true;
+  renderHealth();
+});
+
+$("copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText(HKCore.healthText(pending));
+  setStatus("コピーしました。ショートカットに貼り付けて実行したら、次回からは続きだけが出ます。", "ok");
+  markSent();
+});
+</script>
+</body>
+</html>

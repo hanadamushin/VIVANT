@@ -1,0 +1,22 @@
+{
+  "id": "hksync",
+  "name": "HealthKit Sync",
+  "shortName": "HK Sync",
+  "version": "0.01",
+  "description": "Logs steps, walking distance and active energy in the background and syncs them to Apple Health through the BangleHealth iOS companion app.",
+  "icon": "app.png",
+  "tags": "health,bluetooth,tool",
+  "supports": ["BANGLEJS2"],
+  "readme": "README.md",
+  "storage": [
+    { "name": "hksync.app.js", "url": "app.js" },
+    { "name": "hksync.boot.js", "url": "boot.js" },
+    { "name": "hksync", "url": "lib.js" },
+    { "name": "hksync.settings.js", "url": "settings.js" },
+    { "name": "hksync.img", "url": "app-icon.js", "evaluate": true }
+  ],
+  "data": [
+    { "name": "hksync.json" },
+    { "wildcard": "hksd????????", "storageFile": true }
+  ]
+}
