@@ -83,7 +83,12 @@ assert.strictEqual(new Set(recs.map(r => r[0])).size, 4, "unique timestamps");
 
 // --- today() matches log + pending steps
 stepCount += 10;
-assert.strictEqual(lib.today().steps, 370);
+const td = lib.today();
+assert.strictEqual(td.steps, 370);
+assert.strictEqual(td.goal, 8000);
+assert.strictEqual(td.hours.length, 24);
+assert.strictEqual(td.hours.reduce((x, y) => x + y, 0), 370, "hourly steps add up to the day total");
+assert(Math.abs(td.kcal - recs.reduce((x, r) => x + r[4], 0)) < 1, "kcal total is a number");
 
 // --- full sync
 isConnected = true;

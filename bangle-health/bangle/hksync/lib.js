@@ -11,7 +11,7 @@ var KEEP_DAYS = 8;
 var cfg, lastCount, bStart, sy;
 
 function loadCfg() {
-  cfg = Object.assign({ height: 170, weight: 65, cal: 100 }, S.readJSON(CFG, 1) || {});
+  cfg = Object.assign({ height: 170, weight: 65, cal: 100, goal: 8000 }, S.readJSON(CFG, 1) || {});
 }
 
 function now() { return Math.floor(getTime()); }
@@ -113,16 +113,21 @@ exports.cmd = function (m) {
 };
 
 // Totals since local midnight, including the bucket still being counted.
+// hours[0..23] holds the steps taken in each hour; goal is the daily step goal.
 exports.today = function () {
-  var t = now(), r = { steps: 0, dist: 0, kcal: 0 }, f = S.open(fname(t), "r"), l;
+  var t = now(), r = { steps: 0, dist: 0, kcal: 0, hours: [], goal: cfg.goal || 8000 }, f = S.open(fname(t), "r"), l, i;
+  for (i = 0; i < 24; i++) r.hours.push(0);
   while ((l = f.readLine()) !== undefined) {
-    var a = l.split(",");
-    r.steps += parseInt(a[2]); r.dist += parseFloat(a[3]); r.kcal += parseFloat(a[4]); // a[4] ends with "\n", which unary + rejects on Espruino
+    // parseInt/parseFloat, not unary +: the last field ends with "\n", which + rejects on Espruino
+    var a = l.split(","), n = parseInt(a[2]);
+    r.steps += n; r.dist += parseFloat(a[3]); r.kcal += parseFloat(a[4]);
+    r.hours[new Date(parseInt(a[0]) * 1000).getHours()] += n;
   }
   var d = Bangle.getStepCount() - lastCount;
   if (d > 0) {
     var e = exports.estimate(d, t - bStart);
     r.steps += d; r.dist += e.dist; r.kcal += e.kcal;
+    r.hours[new Date(t * 1000).getHours()] += d;
   }
   return r;
 };
