@@ -1,0 +1,23 @@
+{
+  "id": "vbat",
+  "name": "Vital Battery",
+  "shortName": "Vital Bat",
+  "version": "0.01",
+  "description": "Estimates how recovered you are as a 0-100% battery: charged by sleep (stillness and sleeping heart rate), drained by time awake and by the active energy that HealthKit Sync measures.",
+  "icon": "app.png",
+  "tags": "health,tool,widget",
+  "supports": ["BANGLEJS2"],
+  "readme": "README.md",
+  "storage": [
+    { "name": "vbat.app.js", "url": "app.js" },
+    { "name": "vbat.boot.js", "url": "boot.js" },
+    { "name": "vbat", "url": "lib.js" },
+    { "name": "vbat.wid.js", "url": "widget.js" },
+    { "name": "vbat.settings.js", "url": "settings.js" },
+    { "name": "vbat.img", "url": "app-icon.js", "evaluate": true }
+  ],
+  "data": [
+    { "name": "vbat.json" },
+    { "name": "vbat.state.json" }
+  ]
+}
