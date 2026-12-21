@@ -55,6 +55,29 @@
     var p = regionEnds(prevRegion).to;
     return REGIONS.indexOf(p) >= 0 && p.indexOf('→') < 0 ? p : 'その他';
   }
+  /**
+   * 拠点の候補を前日の到着地から並べる。main は自然に続く候補（同じ場所、そこからの移動）、order は main を先頭にした全候補。
+   * 前日が東京なら 東京・東京→愛知、愛知なら 愛知・愛知→東京。その他・不明のときは絞らない。
+   */
+  function regionOrder(prevRegion) {
+    var p = prevRegion ? regionEnds(prevRegion).to : '';
+    var main = REGIONS.filter(function (r) { return r === p; });
+    if (!main.length) return { main: REGIONS.slice(), order: REGIONS.slice() };
+    if (p !== 'その他') main = main.concat(REGIONS.filter(function (r) { var e = regionEnds(r); return e.travel && e.from === p; }));
+    var order = main.concat(REGIONS.filter(function (r) { return main.indexOf(r) < 0; }));
+    return { main: p === 'その他' ? order : main, order: order };
+  }
+  /** タップで次の候補へ。未定なら前日と同じ場所から始まり、最後まで行ったら先頭に戻る */
+  function nextRegion(cur, prevRegion) {
+    var o = regionOrder(prevRegion).order;
+    return o[(o.indexOf(cur) + 1) % o.length];
+  }
+  /** date より前で、いちばん近い日に決めた拠点（7 日前まで）。なければ fallback */
+  function prevRegionOf(planDays, date, fallback) {
+    var min = shiftYmd(date, -7), best = null;
+    planDays.forEach(function (r) { var d = String(r.date); if (r.region && d < date && d >= min && (!best || d > String(best.date))) best = r; });
+    return best ? String(best.region) : (fallback || '');
+  }
 
   /* ---------- 空き枠の操作 ---------- */
   function subtract(wins, s, e) {
@@ -383,7 +406,7 @@
 
   var api = {
     HEADERS: HEADERS, seedTrainingMenu: seedTrainingMenu, EXTRA_WEEKDAY: EXTRA_WEEKDAY, EXTRA_ONLY_MENU: EXTRA_ONLY_MENU, seedScheduleBlocks: seedScheduleBlocks, seedDurations: seedDurations,
-    REGIONS: REGIONS, rowsToObjects: rowsToObjects, regionEnds: regionEnds, findTravel: findTravel, guessRegion: guessRegion,
+    REGIONS: REGIONS, rowsToObjects: rowsToObjects, regionEnds: regionEnds, findTravel: findTravel, guessRegion: guessRegion, regionOrder: regionOrder, nextRegion: nextRegion, prevRegionOf: prevRegionOf,
     subtract: subtract, fit: fit, blocksForDay: blocksForDay, applyPlan: applyPlan, duration: duration, chainMinutes: chainMinutes,
     placeHabits: placeHabits, recordDay: recordDay, closingDay: closingDay, shiftYmd: shiftYmd, meets: meets, dayStats: dayStats, rate: rate, totals: totals, isExtra: isExtra, baseId: baseId, formulaLike: formulaLike, extraId: extraId, extraChoices: extraChoices, planLogWrites: planLogWrites, safeJson: safeJson, hhmm: hhmm
   };

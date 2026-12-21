@@ -89,6 +89,23 @@ test('拠点の推定: 移動予定の向き、なければ前日の到着地', 
   assert.equal(C.guessRegion('', []), 'その他');
 });
 
+test('拠点の候補: 前日と同じ場所が最初、次がそこからの移動', () => {
+  assert.deepEqual(C.regionOrder('東京').main, ['東京', '東京→愛知']);
+  assert.deepEqual(C.regionOrder('愛知').main, ['愛知', '愛知→東京']);
+  assert.deepEqual(C.regionOrder('東京→愛知').main, ['愛知', '愛知→東京']); // 移動日の翌日は到着地から
+  assert.equal(C.regionOrder('その他').order[0], 'その他');
+  assert.deepEqual(C.regionOrder('').main, C.REGIONS);
+  assert.equal(C.nextRegion('', '愛知'), '愛知');
+  assert.equal(C.nextRegion('愛知', '愛知'), '愛知→東京');
+  // どの前日でも、タップを続ければ全候補を 1 周する
+  ['', ...C.REGIONS].forEach(p => { let r = ''; const seen = []; for (let i = 0; i < 5; i++) { r = C.nextRegion(r, p); seen.push(r); }
+    assert.equal(new Set(seen).size, 5); assert.equal(C.nextRegion(r, p), seen[0]); });
+  const pd = [{ date: '2026-12-20', region: '東京→愛知' }, { date: '2026-12-18', region: '東京' }, { date: '2026-12-22', region: '東京' }];
+  assert.equal(C.prevRegionOf(pd, '2026-12-21', ''), '東京→愛知');
+  assert.equal(C.prevRegionOf(pd, '2026-12-20', ''), '東京'); // 間の日が未定なら、その前に決めた日
+  assert.equal(C.prevRegionOf(pd, '2027-01-10', '愛知'), '愛知');
+});
+
 test('集計: 未記録は分母に入れない、休養日の運動も入れない', () => {
   const log = C.rowsToObjects([C.HEADERS.Daily_Log,
     ['2026-12-14', 'words', 'english', '', 'done', '{"words":100}', '{"words":100}', '', 'FALSE', ''],

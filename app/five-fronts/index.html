@@ -402,6 +402,7 @@ async function regionsFor(dates){
   const out={}; rows.forEach(r=>{ out[String(r.date)]=r; });
   return Object.fromEntries(dates.map(d=>[d,out[d]||null]));
 }
+async function prevRegion(date){ return C.prevRegionOf(S.book?await readSheet("Plan_Days"):[],date,S.lastRegion||""); }
 
 /* ---------- night flow ---------- */
 const N={day:null,wake:null,region:null,regionSource:"auto",running:false,pick:null};
@@ -416,7 +417,7 @@ async function openSleep(){
       <button role="radio" data-act="pickDay" data-d="0">今日 ${dayLbl(t0)}</button>
       <button role="radio" data-act="pickDay" data-d="1">明日 ${dayLbl(t1)}</button>
     </div>
-    <div><p class="lbl">拠点</p><div class="chips" id="regions">${C.REGIONS.map(r=>`<button data-act="region" data-r="${esc(r)}" aria-pressed="false">${esc(r)}</button>`).join("")}</div></div>
+    <div><p class="lbl">拠点</p><div class="chips" id="regions"></div></div>
     <div><p class="lbl" id="slFirst">予定を確認中…</p>
     <div class="chips wakes" id="wakes">${Array.from({length:13},(_,i)=>7*60+i*30).map(m=>`<button data-act="wake" data-m="${m}" aria-pressed="false">${hhmm(m)}</button>`).join("")}</div></div>
     <div class="fld"><label for="wakeOther">ほかの時刻</label><input id="wakeOther" type="time" step="900"></div>
@@ -424,7 +425,10 @@ async function openSleep(){
     <div class="r"><button class="btn ghost" data-act="close">やめる</button><button class="btn pri" id="slGo" data-act="go" disabled>おやすみ — 登録を始める</button></div>
   </div></div>`;
   N.pick=m=>{ N.wake=m; document.querySelectorAll("#wakes button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.m===m)); $("#slGo").disabled=false; };
-  N.pickRegion=(r,src)=>{ N.region=r; N.regionSource=src; document.querySelectorAll("#regions button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.r===r)); };
+  // 前日の場所から続く候補だけを出し、残りは「ほか」で開く。選択中の拠点が候補の外なら全部出す
+  N.drawRegions=()=>{ if(!$("#regions")) return; const o=C.regionOrder(N.prevRegion); const all=N.allRegions||o.main.length===o.order.length||(N.region&&!o.main.includes(N.region));
+    $("#regions").innerHTML=(all?o.order:o.main).map(r=>`<button data-act="region" data-r="${esc(r)}" aria-pressed="${r===N.region}">${esc(r)}</button>`).join("")+(all?"":`<button data-act="moreRegions">ほか…</button>`); };
+  N.pickRegion=(r,src)=>{ N.region=r; N.regionSource=src; N.drawRegions(); };
   $("#wakeOther").addEventListener("change",e=>{ const m=parseHM(e.target.value); if(!isNaN(m)) N.pick(m); });
   N.pick(parseHM(S.lastWake||"10:00"));
   N.setDay=async off=>{
@@ -433,13 +437,16 @@ async function openSleep(){
     $("#slGo").textContent=`おやすみ — ${dayLbl(day)}を登録`;
     $("#slFirst").textContent="予定を確認中…";
     document.querySelectorAll("#wakes button").forEach(x=>x.classList.remove("rec"));
+    N.region=null; N.regionSource="auto"; N.allRegions=false; N.prevRegion=S.lastRegion||""; N.drawRegions();
+    let reg=null;
+    try{ const p=await prevRegion(ymd(day)); reg=(await regionsFor([ymd(day)]))[ymd(day)]; if(seq!==N.seq) return; N.prevRegion=p; }catch(_){ if(seq!==N.seq) return; }
+    if(N.regionSource==="tap") N.drawRegions();
+    else if(reg?.region) N.pickRegion(String(reg.region),"week"); else N.pickRegion(C.guessRegion(N.prevRegion,[]),"auto");
     try{
       const b=new Date(day); b.setDate(b.getDate()+1); b.setHours(3);
       const busy=busyOf(day,await listEvents(day,b));
-      let reg=null, prev=null;
-      try{ const rs=await regionsFor([ymd(day),ymd(addDays(day,-1))]); reg=rs[ymd(day)]; prev=rs[ymd(addDays(day,-1))]; }catch(_){}
       if(seq!==N.seq) return;
-      if(reg?.region) N.pickRegion(String(reg.region),"week"); else N.pickRegion(C.guessRegion(prev?.region||S.lastRegion||"",busy),"auto");
+      if(N.regionSource==="auto") N.pickRegion(C.guessRegion(N.prevRegion,busy),"auto"); // 移動の予定があれば、その向きに直す
       const first=busy.find(x=>x.s>=5*60);
       if(first){ const rec=Math.max(6*60,Math.floor((first.s-75)/30)*30);
         $("#slFirst").innerHTML=`起床（最初の予定 <b class="num">${hhmm(first.s)}</b> ${esc(first.title)} → <b class="num">${hhmm(rec)}</b> 以前を推奨）`;
@@ -521,7 +528,7 @@ async function renderWeek(){
 }
 async function cycleWeekRegion(date){
   const rs=await regionsFor([date]); const cur=rs[date]?.region||"";
-  const order=["",...C.REGIONS]; const next=order[(order.indexOf(cur)+1)%order.length]||C.REGIONS[0];
+  const next=C.nextRegion(cur,await prevRegion(date));
   await upsert("Plan_Days",r=>String(r[0])===date,[date,next,"week",rs[date]?.wake||"",new Date().toISOString()]);
   renderWeek();
 }
@@ -690,6 +697,7 @@ document.addEventListener("click",async e=>{
   try{ switch(a){
     case "sleep": openSleep(); break;
     case "wake": N.pick?.(+b.dataset.m); break;
+    case "moreRegions": N.allRegions=true; N.drawRegions(); break;
     case "region": N.pickRegion?.(b.dataset.r,"tap"); break;
     case "pickDay": N.setDay?.(+b.dataset.d); break;
     case "go": run(); break;
