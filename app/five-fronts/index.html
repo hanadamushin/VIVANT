@@ -224,7 +224,7 @@ function daysUntil(s){ if(!s) return null; const [y,m,d]=s.split("-").map(Number
 const CAL="Google Calendar", SH="Google Sheets", DRV="Google Drive", BOOK="VIVANT LOG";
 const AUTO_MARK="Five Fronts 自動配分", LM_MARK="LifeManager自動配置";
 const PREP_MIN=45, BUF_MIN=15, BED_MIN=24*60+30;
-const HABIT_TAG={gym:"運動",english:"英語"}, CAT_LABEL={english:"英語",gym:"運動"};
+const HABIT_TAG={gym:"運動",english:"英語"}, CAT_LABEL={english:"英語",gym:"運動",supplement:"サプリメント"};
 const UNITS={words:"語",listen:"問",shadow:"分",speak:"分",weight:"kg",reps:"回",sets:"セット",seconds:"秒",minutes:"分",km:"km"};
 const S={db:null, mcp:null, sample:null, projects:[], profile:"", lastWake:null, last:null, cap:null, book:null, cfg:{}, tab:"plan", logDate:null, logPinned:false, closedDay:null};
 // 記録日は 0:00 ではなく「寝る」で切り替わる（core.js の recordDay）
@@ -548,6 +548,9 @@ async function loadDay(date){
   if(rows.length){ rows.forEach(r=>{ (day.groups[r.category]=day.groups[r.category]||[]).push({id:r.task_id,name:r.name,status:r.status||"pending",target:C.safeJson(r.target_json)||{},actual:C.safeJson(r.actual_json),extra:C.isExtra(r.task_id)}); }); day.fromLog=true; }
   else menu.filter(r=>+r.weekday===-1||+r.weekday===dow).forEach(r=>{ const t=C.safeJson(r.target_json)||{}; if("weight" in t&&weights[r.task_id]!==undefined) t.weight=weights[r.task_id];
     (day.groups[r.category]=day.groups[r.category]||[]).push({id:r.task_id,name:r.name,target:t,status:"pending",actual:null}); });
+  // サプリメントを足す前に保存した日でも、いまの記録日なら出す。過去の日には足さない
+  if(day.fromLog&&date>=recordDay()&&!day.groups[C.SUPPLEMENT]) menu.filter(r=>r.category===C.SUPPLEMENT&&(+r.weekday===-1||+r.weekday===dow)).forEach(r=>{
+    (day.groups[r.category]=day.groups[r.category]||[]).push({id:r.task_id,name:r.name,target:C.safeJson(r.target_json)||{},status:"pending",actual:null}); });
   return day;
 }
 async function saveDay(){
@@ -596,7 +599,7 @@ function renderLog(){
   const d=L.day; if(!d) return; const dis=L.busy?"disabled":"";
   const venues=(SHEET_CACHE.Venues?.rows||[]).map(v=>String(v.label)).filter(Boolean);
   const locs=[...new Set([...venues,"その他"])];
-  const all=Object.entries(d.groups).flatMap(([c,ts])=>ts.filter(t=>planned(t)&&!(d.rest&&c==="gym")));
+  const all=Object.entries(d.groups).flatMap(([c,ts])=>c===C.SUPPLEMENT?[]:ts.filter(t=>planned(t)&&!(d.rest&&c==="gym")));
   const done=all.filter(t=>C.meets(t)).length;
   const grp=(cat,ts)=>`<div class="box grp"><div class="grp-h"><b>${esc(CAT_LABEL[cat]||cat)}</b><button class="btn tonal sm" data-act="bulk" data-c="${esc(cat)}" ${dis}>一括達成</button></div>
     ${ts.map((t,i)=>!live(t)?"":`<div class="task"><div class="row"><div class="desc"><b>${esc(t.name)}${t.extra?` <span class="xtag">追加</span>`:""}</b><small>${esc(describe(t.target))}${t.status==="modified"&&t.actual&&!t.editing?` → 実績 ${esc(describe(t.actual))}`:""}</small></div>
@@ -607,10 +610,12 @@ function renderLog(){
     ${(()=>{ const ch=C.extraChoices(d.menu||[],cat); if(!ch.length) return "";
       return L.adding===cat?`<div class="addx"><p class="lbl">追加する種目（その日の予定メニューとは別に記録します。達成率には入れず、累計には入れます）</p><div class="chips">${ch.map(c=>`<button data-act="addExtra" data-c="${esc(cat)}" data-id="${esc(c.id)}" ${dis}>${esc(c.name)} <small>${c.extraOnly?"":c.weekdays.map(w=>WD[w]).join("")+"・"}${esc(describe(c.target))}</small></button>`).join("")}</div><div class="r" style="justify-content:flex-start"><button class="btn ghost sm" data-act="addMenu" data-c="">閉じる</button></div></div>`
         :`<div class="r" style="justify-content:flex-start"><button class="btn ghost sm" data-act="addMenu" data-c="${esc(cat)}" ${dis}>＋ メニューを追加</button></div>`; })()}</div>`;
+  const sup=ts=>`<div class="box grp">${ts.map((t,i)=>`<div class="task" style="border-top:0"><div class="row"><div class="desc"><b>${esc(t.name)}</b></div>
+      <div class="st">${[["done","飲んだ","on-done"],["missed","飲んでいない","on-miss"]].map(([s,l,k])=>`<button class="${t.status===s?k:""}" aria-pressed="${t.status===s}" data-act="mark" data-c="${C.SUPPLEMENT}" data-i="${i}" data-s="${t.status===s?"pending":s}" ${dis}>${l}</button>`).join("")}</div></div></div>`).join("")}</div>`;
   const gyms=Object.entries(d.groups).filter(([c])=>c!=="gym"||!d.rest);
   $("#logBody").innerHTML=`<div class="box" style="display:grid;gap:10px"><div class="grp-h"><b class="num">${done} / ${all.length}</b><span class="hint">${d.fromLog?"記録済み":"未記録"}</span></div><div class="bar"><i style="width:${all.length?done/all.length*100:0}%"></i></div>
       <div><p class="lbl">利用した店舗</p><div class="chips">${locs.map(l=>`<button data-act="loc" data-v="${esc(l)}" aria-pressed="${d.location===l}" ${dis}>${esc(l)}</button>`).join("")}<button data-act="rest" aria-pressed="${d.rest}" ${dis}>休養日</button></div></div></div>
-    ${gyms.map(([c,ts])=>grp(c,ts)).join("")}
+    ${gyms.map(([c,ts])=>c===C.SUPPLEMENT?sup(ts):grp(c,ts)).join("")}
     ${d.rest?`<div class="note">休養日は運動を達成率に入れません。</div>`:""}
     <div class="box" style="display:grid;gap:10px"><b>快活CLUB など（任意）</b><div class="r" style="justify-content:flex-start;align-items:end"><div class="fld" style="flex:1"><label for="fee">${md(d.date)} の利用料金（円）</label><input id="fee" type="number" inputmode="numeric" min="0" step="10" value="${esc(L.fee??"")}"></div><button class="btn sm" data-act="saveFee" ${dis}>保存</button></div></div>
     <section><h2>ダッシュボード</h2><div class="box" id="stats"><span class="hint">集計中…</span></div></section>`;
@@ -627,7 +632,7 @@ async function renderStats(){
     L.fee=exp.find(e=>String(e.date)===S.logDate&&e.kind==="快活CLUB")?.amount??"";
     const pct=r=>r.pct===null?"–":r.pct+"%";
     $("#stats").innerHTML=`<div class="kpis"><div class="kpi"><b>${pct(r7)}</b><span>今週の達成率（記録した ${r7.days} 日）</span></div><div class="kpi"><b>${pct(rM)}</b><span>今月の達成率（${rM.days} 日）</span></div><div class="kpi"><b>${tM.trainingDays}</b><span>今月のトレーニング日数</span></div></div>
-      <div class="sum" style="margin-top:16px"><span>英単語（今月 / 累計）</span><span>${tM.words} / ${tA.words} 語</span><span>リスニング</span><span>${tM.listen} / ${tA.listen} 問</span><span>シャドーイング</span><span>${tM.shadow} / ${tA.shadow} 分</span><span>英会話</span><span>${tM.speak} / ${tA.speak} 分</span><span>有酸素・ウォーキング（時間）</span><span>${tM.cardio} / ${tA.cardio} 分</span><span>有酸素マシン（距離）</span><span>${+tM.km.toFixed(1)} / ${+tA.km.toFixed(1)} km</span><span>快活CLUB（今月）</span><span>${fee.toLocaleString()} 円</span><span>休養日・未実施のあった日（今月）</span><span>${restM} / ${missM} 日</span></div>
+      <div class="sum" style="margin-top:16px"><span>英単語（今月 / 累計）</span><span>${tM.words} / ${tA.words} 語</span><span>リスニング</span><span>${tM.listen} / ${tA.listen} 問</span><span>シャドーイング</span><span>${tM.shadow} / ${tA.shadow} 分</span><span>英会話</span><span>${tM.speak} / ${tA.speak} 分</span><span>有酸素・ウォーキング（時間）</span><span>${tM.cardio} / ${tA.cardio} 分</span><span>有酸素マシン（距離）</span><span>${+tM.km.toFixed(1)} / ${+tA.km.toFixed(1)} km</span><span>サプリメントを飲んだ日</span><span>${tM.supplementDays} / ${tA.supplementDays} 日</span><span>快活CLUB（今月）</span><span>${fee.toLocaleString()} 円</span><span>休養日・未実施のあった日（今月）</span><span>${restM} / ${missM} 日</span></div>
       <p class="hint" style="margin-top:12px">達成率は記録した項目だけで計算します（未記録は分母に入れません）。</p>`;
     const f=$("#fee"); if(f&&!f.value&&L.fee!=="") f.value=L.fee;
   }catch(e){ const el=$("#stats"); if(el) el.innerHTML=`<span class="hint">${esc(errText(e))}</span>`; }

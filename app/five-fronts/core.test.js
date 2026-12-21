@@ -198,3 +198,17 @@ test('追加専用の種目（weekday 7）は曜日の予定に入らず、追�
   const tt = C.totals(log);
   assert.deepEqual([tt.cardio, tt.km, tt.trainingDays], [25, 15.5, 1]);
 });
+
+test('サプリメントは毎日の項目。達成率に入れず、飲んだ日数だけ数える', () => {
+  const m = C.seedTrainingMenu().filter(r => r[1] === C.SUPPLEMENT);
+  assert.deepEqual(m.map(r => [r[0], r[2]]), [[-1, 'supplement']]);
+  const row = (d, st, a) => [d, 'supplement', 'supplement', 's', st, '{"taken":1}', a, '', 'FALSE', ''];
+  const log = C.rowsToObjects([C.HEADERS.Daily_Log,
+    ['2026-12-21', 'words', 'english', 'w', 'done', '{"words":100}', '{"words":100}', '', 'FALSE', ''],
+    row('2026-12-21', 'missed', '{"taken":0}'), row('2026-12-22', 'done', '{"taken":1}'), row('2026-12-23', 'pending', '')]);
+  const st = C.dayStats(log);
+  assert.deepEqual([st['2026-12-21'].done, st['2026-12-21'].total, st['2026-12-21'].missed], [1, 1, 0]);
+  assert.equal(C.rate(st, '2026-12-01', '2026-12-31').pct, 100);
+  assert.equal(C.rate(st, '2026-12-01', '2026-12-31').days, 1);
+  const tt = C.totals(log); assert.deepEqual([tt.supplementDays, tt.trainingDays, tt.words], [1, 0, 100]);
+});

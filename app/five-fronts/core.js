@@ -267,6 +267,7 @@
       var d = String(r.date); var st = String(r.status);
       if (STATUS.indexOf(st) < 0) return;
       by[d] = by[d] || { date: d, done: 0, total: 0, missed: 0, pending: 0 };
+      if (r.category === SUPPLEMENT) return; // サプリメントは達成率に入れない（飲んだ日数だけ数える）
       if (isExtra(r.task_id)) return; // 追加した種目は達成率に入れない（累計には入れる）
       if (st === 'pending') { by[d].pending++; return; }
       if (bool(r.rest) && r.category === 'gym') return;
@@ -281,10 +282,11 @@
     return { done: d, total: t, days: days, pct: t ? Math.round(d / t * 100) : null };
   }
   /** 累計（実績 JSON の数値を合計）。英単語・リスニング問題数・シャドーイング分・英会話分・有酸素分・トレーニング日数 */
+  var SUPPLEMENT = 'supplement';
   var CARDIO_IDS = ['cardio', 'walk', 'bike', 'run'];
   function totals(logRows, from, to) {
-    var sum = { words: 0, listen: 0, shadow: 0, speak: 0, cardio: 0, km: 0, trainingDays: 0 };
-    var gymDays = {};
+    var sum = { words: 0, listen: 0, shadow: 0, speak: 0, cardio: 0, km: 0, trainingDays: 0, supplementDays: 0 };
+    var gymDays = {}, supDays = {};
     logRows.forEach(function (r) {
       var d = String(r.date); if (from && d < from) return; if (to && d > to) return;
       if (r.status !== 'done' && r.status !== 'modified') return;
@@ -293,9 +295,11 @@
       var id = baseId(r.task_id);
       if (r.category === 'gym' && CARDIO_IDS.indexOf(id) >= 0 && typeof a.minutes === 'number') sum.cardio += a.minutes;
       if (r.category === 'gym' && typeof a.km === 'number') sum.km += a.km;
+      if (r.category === SUPPLEMENT && a.taken > 0) supDays[d] = 1;
       if (r.category === 'gym' && Object.keys(a).some(function (k) { return a[k] > 0; })) gymDays[d] = 1;
     });
     sum.trainingDays = Object.keys(gymDays).length;
+    sum.supplementDays = Object.keys(supDays).length;
     return sum;
   }
   /* ---------- 追加メニュー（その日の予定にない種目） ---------- */
@@ -386,6 +390,7 @@
       [['cardio', '有酸素運動', { minutes: 60 }]]
     ];
     gym.forEach(function (ts, d) { ts.forEach(function (t) { add(d, 'gym', t[0], t[1], t[2]); }); });
+    add(-1, SUPPLEMENT, 'supplement', 'サプリメント', { taken: 1 });
     EXTRA_ONLY_MENU.forEach(function (t) { add(EXTRA_WEEKDAY, 'gym', t[0], t[1], t[2]); });
     return rows;
   }
@@ -405,7 +410,7 @@
   }
 
   var api = {
-    HEADERS: HEADERS, seedTrainingMenu: seedTrainingMenu, EXTRA_WEEKDAY: EXTRA_WEEKDAY, EXTRA_ONLY_MENU: EXTRA_ONLY_MENU, seedScheduleBlocks: seedScheduleBlocks, seedDurations: seedDurations,
+    HEADERS: HEADERS, SUPPLEMENT: SUPPLEMENT, seedTrainingMenu: seedTrainingMenu, EXTRA_WEEKDAY: EXTRA_WEEKDAY, EXTRA_ONLY_MENU: EXTRA_ONLY_MENU, seedScheduleBlocks: seedScheduleBlocks, seedDurations: seedDurations,
     REGIONS: REGIONS, rowsToObjects: rowsToObjects, regionEnds: regionEnds, findTravel: findTravel, guessRegion: guessRegion, regionOrder: regionOrder, nextRegion: nextRegion, prevRegionOf: prevRegionOf,
     subtract: subtract, fit: fit, blocksForDay: blocksForDay, applyPlan: applyPlan, duration: duration, chainMinutes: chainMinutes,
     placeHabits: placeHabits, recordDay: recordDay, closingDay: closingDay, shiftYmd: shiftYmd, meets: meets, dayStats: dayStats, rate: rate, totals: totals, isExtra: isExtra, baseId: baseId, formulaLike: formulaLike, extraId: extraId, extraChoices: extraChoices, planLogWrites: planLogWrites, safeJson: safeJson, hhmm: hhmm
