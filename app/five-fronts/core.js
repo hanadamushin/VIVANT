@@ -9,7 +9,7 @@
 (function (root) {
   'use strict';
 
-  var REGIONS = ['東京', '愛知', '東京→愛知', '愛知→東京', 'その他'];
+  var REGIONS = ['東京', '愛知', '東京→愛知', '愛知→東京', '宮崎', 'その他'];
   var STATUS = ['pending', 'done', 'modified', 'missed'];
 
   /* ---------- 小物 ---------- */
@@ -44,7 +44,17 @@
     return out.filter(function (w) { return w[1] - w[0] >= 15; });
   }
   /** 推定: 前日の拠点と、その日の移動予定から既定の拠点を決める */
+  // 宮崎は移動の向きを選択肢に持たない。行く日も帰る日も到着地を拠点にする
+  function miyazakiLeg(busy) {
+    for (var i = 0; i < busy.length; i++) {
+      var p = String(busy[i].title).split('→'); if (p.length < 2) continue;
+      if (/宮崎/.test(p[p.length - 1])) return { ev: busy[i], out: false, to: '宮崎' };
+      if (/宮崎/.test(p[0])) { var b = p[p.length - 1]; return { ev: busy[i], out: true, to: /東京|品川|上野|羽田/.test(b) ? '東京' : /愛知|名古屋|岡崎|中部/.test(b) ? '愛知' : 'その他' }; }
+    }
+    return null;
+  }
   function guessRegion(prevRegion, busy) {
+    var leg = miyazakiLeg(busy); if (leg) return leg.to;
     var t = findTravel(busy);
     var parts = t ? String(t.title).split('→') : [];
     if (parts.length >= 2) {
@@ -57,13 +67,14 @@
   }
   /**
    * 拠点の候補を前日の到着地から並べる。main は自然に続く候補（同じ場所、そこからの移動）、order は main を先頭にした全候補。
-   * 前日が東京なら 東京・東京→愛知、愛知なら 愛知・愛知→東京。その他・不明のときは絞らない。
+   * 前日が東京なら 東京・東京→愛知、愛知なら 愛知・愛知→東京、宮崎なら 宮崎・東京・愛知。その他・不明のときは絞らない。
    */
   function regionOrder(prevRegion) {
     var p = prevRegion ? regionEnds(prevRegion).to : '';
     var main = REGIONS.filter(function (r) { return r === p; });
     if (!main.length) return { main: REGIONS.slice(), order: REGIONS.slice() };
-    if (p !== 'その他') main = main.concat(REGIONS.filter(function (r) { var e = regionEnds(r); return e.travel && e.from === p; }));
+    if (p === '宮崎') main = main.concat(['東京', '愛知']); // 帰る先
+    else if (p !== 'その他') main = main.concat(REGIONS.filter(function (r) { var e = regionEnds(r); return e.travel && e.from === p; }));
     var order = main.concat(REGIONS.filter(function (r) { return main.indexOf(r) < 0; }));
     return { main: p === 'その他' ? order : main, order: order };
   }
@@ -173,6 +184,7 @@
     var ends = regionEnds(opt.region);
     var bed = opt.bedMin || 1470;
     var travel = ends.travel ? findTravel(opt.busy || []) : null;
+    var back = miyazakiLeg(opt.busy || []); if (!ends.travel && back && back.out) travel = back.ev; // 宮崎から戻る日は到着後だけ
     var placed = [], notes = [];
     var venues = opt.venues || [];
     function put(s, e, b, title, detail) {

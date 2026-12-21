@@ -98,8 +98,8 @@ test('拠点の候補: 前日と同じ場所が最初、次がそこからの移
   assert.equal(C.nextRegion('', '愛知'), '愛知');
   assert.equal(C.nextRegion('愛知', '愛知'), '愛知→東京');
   // どの前日でも、タップを続ければ全候補を 1 周する
-  ['', ...C.REGIONS].forEach(p => { let r = ''; const seen = []; for (let i = 0; i < 5; i++) { r = C.nextRegion(r, p); seen.push(r); }
-    assert.equal(new Set(seen).size, 5); assert.equal(C.nextRegion(r, p), seen[0]); });
+  ['', ...C.REGIONS].forEach(p => { let r = ''; const seen = []; for (let i = 0; i < C.REGIONS.length; i++) { r = C.nextRegion(r, p); seen.push(r); }
+    assert.equal(new Set(seen).size, C.REGIONS.length); assert.equal(C.nextRegion(r, p), seen[0]); });
   const pd = [{ date: '2026-12-20', region: '東京→愛知' }, { date: '2026-12-18', region: '東京' }, { date: '2026-12-22', region: '東京' }];
   assert.equal(C.prevRegionOf(pd, '2026-12-21', ''), '東京→愛知');
   assert.equal(C.prevRegionOf(pd, '2026-12-20', ''), '東京'); // 間の日が未定なら、その前に決めた日
@@ -211,4 +211,21 @@ test('サプリメントは毎日の項目。達成率に入れず、飲んだ�
   assert.equal(C.rate(st, '2026-12-01', '2026-12-31').pct, 100);
   assert.equal(C.rate(st, '2026-12-01', '2026-12-31').days, 1);
   const tt = C.totals(log); assert.deepEqual([tt.supplementDays, tt.trainingDays, tt.words], [1, 0, 100]);
+});
+
+test('宮崎: 候補・推定・ジム', () => {
+  assert.deepEqual(C.regionOrder('宮崎').main, ['宮崎', '東京', '愛知']);
+  assert.deepEqual(C.regionOrder('東京').main, ['東京', '東京→愛知']); // 東京・愛知の候補は変わらない
+  assert.deepEqual(C.regionOrder('愛知').main, ['愛知', '愛知→東京']);
+  const ev = (title, s = 0, e = 1) => [{ title, s, e }];
+  assert.equal(C.guessRegion('宮崎', []), '宮崎');
+  assert.equal(C.guessRegion('東京', ev('東京→宮崎')), '宮崎'); // 以前は 東京→愛知 と推定していた
+  assert.equal(C.guessRegion('宮崎', ev('宮崎→羽田')), '東京');
+  assert.equal(C.guessRegion('宮崎', ev('宮崎→名古屋')), '愛知');
+  const gym = C.blocksForDay(2, blocksRows).slice(0, 1);
+  const p = C.placeHabits({ wins: [[H(18), H(24)]], region: '宮崎', blocks: gym, durations, venues });
+  assert.equal(p.placed.length, 0); assert.match(p.notes[0], /宮崎/);
+  // 帰る日は、到着前の空き時間にジムを置かない
+  const q = C.placeHabits({ wins: [[H(12), H(18)], [H(20), H(24)]], busy: ev('宮崎→東京', H(18), H(20)), region: '東京', blocks: gym, durations, venues });
+  assert.equal(q.placed.length, 1); assert.ok(q.placed[0].s >= H(20));
 });

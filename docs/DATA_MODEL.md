@@ -10,7 +10,7 @@
 | Want（習慣型） | 前線 `projects/{id}`（`kind: "habit"`, `habitCategory`）＋ VIVANT LOG の `Schedule_Blocks`。毎日の量で配置 |
 | 複合 Want | `Schedule_Blocks.chain = "gym"`。ジム＋移動＋シャワー／入浴を 1 つの予定にする |
 | 希望配分 | 前線の `weeklyTarget`（h/週）と `settings/budget.weeklyCapH`（週の上限。習慣は別枠） |
-| 拠点 | `東京` `愛知` `東京→愛知` `愛知→東京` `その他`（`Plan_Days.region`） |
+| 拠点 | `東京` `愛知` `東京→愛知` `愛知→東京` `宮崎` `その他`（`Plan_Days.region`） |
 
 ## 2. Google Sheets「VIVANT LOG」
 
